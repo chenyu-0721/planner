@@ -77,12 +77,12 @@ router.post('/', async (c) => {
   return c.json(plan, 201);
 });
 
-// 計劃完整資料（成員、貯體、工作）
+// 計劃完整資料（成員、分類、工作）
 router.get('/:id', async (c) => {
   const planId = toId(c.req.param('id'));
   const db = getDb(c);
   const user = c.get('user');
-  // 權限、成員、貯體、工作與附屬資料一次送出（只需一趟 D1 來回）
+  // 權限、成員、分類、工作與附屬資料一次送出（只需一趟 D1 來回）
   const r = await runBatch(db, {
     access: planAccessQuery(db, planId, user.id),
     members: db.select({ user: users, planRole: alias(planMembers.role, 'plan_role') }).from(planMembers)
@@ -183,7 +183,7 @@ router.delete('/:id/members/:userId', async (c) => {
   return c.json({ ok: true });
 });
 
-/* ---- 貯體 ---- */
+/* ---- 分類 ---- */
 router.post('/:id/buckets', async (c) => {
   const plan = await assertPlanAccess(c, c.req.param('id'));
   const body = await c.req.json();
@@ -194,7 +194,7 @@ router.post('/:id/buckets', async (c) => {
     sortOrder = (row?.v ?? 0) + 1;
   }
   const bucket = await db.insert(buckets).values({
-    planId: plan.id, name: requireText(body.name, LIMITS.bucketName, '貯體名稱'), sortOrder: Number(sortOrder) || 0,
+    planId: plan.id, name: requireText(body.name, LIMITS.bucketName, '分類名稱'), sortOrder: Number(sortOrder) || 0,
   }).returning({ id: buckets.id, name: buckets.name, sortOrder: buckets.sortOrder }).get();
   return c.json(bucket, 201);
 });
@@ -210,7 +210,7 @@ router.post('/:id/tasks', async (c) => {
   const assigneeIds = Array.isArray(body.assigneeIds) ? body.assigneeIds.slice(0, 50).map(Number).filter(Number.isInteger) : [];
   const requestedBucket = body.bucketId ? toId(body.bucketId) : null;
 
-  // 第一趟：權限、貯體、可指派的成員
+  // 第一趟：權限、分類、可指派的成員
   const pre = await runBatch(db, {
     access: planAccessQuery(db, planId, user.id),
     bucket: requestedBucket
@@ -221,12 +221,12 @@ router.post('/:id/tasks', async (c) => {
   });
   checkPlanAccess(user, pre.access[0]);
   let bucketId = pre.bucket[0]?.id;
-  if (!bucketId && requestedBucket) throw new HttpError(400, '貯體不存在');
+  if (!bucketId && requestedBucket) throw new HttpError(400, '分類不存在');
   if (!bucketId) {
     bucketId = (await db.insert(buckets).values({ planId, name: '待辦事項' }).returning({ id: buckets.id }).get()).id;
   }
 
-  // 第二趟：新增工作（排在貯體最上方）
+  // 第二趟：新增工作（排在分類最上方）
   const progress = PROGRESS_VALUES.includes(body.progress) ? body.progress : 0;
   const task = await db.insert(tasks).values({
     planId,

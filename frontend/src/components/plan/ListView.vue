@@ -1,5 +1,5 @@
 <template>
-  <!-- 手機版的「格線」：依貯體分組的清單，點一下開啟詳細資料 -->
+  <!-- 手機版的「格線」：依分類分組的清單，點一下開啟詳細資料 -->
   <div class="flex-1 min-h-0 overflow-y-auto thin-scroll px-3 pt-3 pb-24">
     <div v-if="!tasks.length" class="py-16 text-center text-sm text-ink-3">沒有符合的工作</div>
 
@@ -10,7 +10,7 @@
           <span class="truncate text-sm font-semibold">{{ g.bucket.name }}</span>
           <span class="text-xs text-ink-4 ml-1">{{ g.active.length }}</span>
         </button>
-        <button class="icon-btn !size-8" title="新增工作到這個貯體" @click="$emit('add', g.bucket.id)"><Icon name="plus" :size="16" /></button>
+        <button class="icon-btn !size-8" title="新增工作到這個分類" @click="$emit('add', g.bucket.id)"><Icon name="plus" :size="16" /></button>
       </header>
 
       <div v-if="!collapsed[g.bucket.id]" class="rounded-xl bg-white card-shadow overflow-hidden divide-y divide-line">

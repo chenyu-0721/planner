@@ -30,14 +30,15 @@
                   fallback-class="drag-fallback"
           @change="onBucketMove"
         >
-          <template #item="{ element: col }">
-            <section class="board-col w-[calc(100vw-48px)] max-w-[340px] sm:w-[284px] sm:max-w-none h-full flex flex-col shrink-0 snap-start scroll-ml-3">
+          <template #item="{ element: col, index }">
+            <section class="board-col w-[calc(100vw-48px)] max-w-[340px] sm:w-[292px] sm:max-w-none max-h-full flex flex-col shrink-0 snap-start scroll-ml-3 rounded-xl bg-[#ebebeb]/80 px-2 pb-1">
               <!-- 欄位標題 -->
-              <header class="bucket-handle flex items-center gap-2 h-10 px-1 shrink-0" :class="groupBy === 'bucket' ? 'cursor-grab active:cursor-grabbing' : ''">
+              <header class="bucket-handle flex items-center gap-2 h-11 px-1.5 shrink-0" :class="groupBy === 'bucket' ? 'cursor-grab active:cursor-grabbing' : ''">
                 <template v-if="col.kind === 'progress'"><ProgressIcon :value="col.ref" :size="16" /></template>
                 <template v-else-if="col.kind === 'priority'"><PriorityIcon :value="col.ref" show-medium /></template>
                 <template v-else-if="col.kind === 'assignee'"><Avatar :user="col.user" :size="22" /></template>
                 <template v-else-if="col.kind === 'label' && col.label"><span class="size-3 rounded-full" :style="{ background: col.label.dot }"></span></template>
+                <span v-else-if="col.kind === 'bucket'" class="size-2.5 rounded-full shrink-0" :style="{ background: colColor(index) }"></span>
 
                 <input
                   v-if="editingBucket === col.ref && col.kind === 'bucket'"
@@ -51,12 +52,12 @@
                 />
                 <h3
                   v-else
-                  class="flex-1 min-w-0 truncate text-sm font-semibold text-ink"
+                  class="flex-1 min-w-0 flex items-center gap-1.5 text-sm font-semibold text-ink"
                   :class="col.kind === 'due' && col.ref === 'late' ? 'text-[#c50f1f]' : ''"
                   @click="col.kind === 'bucket' && startRename(col)"
                 >
-                  {{ col.title }}
-                  <span class="ml-1 font-normal text-ink-4">{{ col.active.length + col.completed.length }}</span>
+                  <span class="truncate">{{ col.title }}</span>
+                  <span class="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-black/[.06] text-[11px] font-semibold text-ink-3 inline-flex items-center justify-center">{{ col.active.length + col.completed.length }}</span>
                 </h3>
 
                 <Popover v-if="col.kind === 'bucket'" placement="bottom-end" close-on-click>
@@ -78,7 +79,7 @@
                 />
                 <button
                   v-else-if="col.canDrop"
-                  class="w-full h-9 flex items-center justify-center gap-1.5 rounded-md bg-white/70 hover:bg-white text-sm text-ink-2 card-shadow cursor-pointer"
+                  class="w-full h-8 flex items-center gap-1.5 px-2 rounded-lg text-sm text-ink-3 hover:bg-black/5 hover:text-ink cursor-pointer transition-colors"
                   @click="addingTo = col.key"
                 >
                   <Icon name="plus" :size="16" />新增工作
@@ -86,12 +87,17 @@
               </div>
 
               <!-- 工作清單 -->
-              <div class="flex-1 min-h-0 overflow-y-auto thin-scroll -mx-1 px-1 pb-6 md:pb-6" :class="ui.isMobile ? 'pb-24' : ''">
+              <div class="relative flex-1 min-h-0 overflow-y-auto thin-scroll -mx-1 px-1 pb-2" :class="ui.isMobile ? 'pb-24' : ''">
+                <!-- 空欄位提示（疊在拖放區上，不影響拖放） -->
+                <p v-if="!col.active.length && !col.completed.length" class="absolute inset-x-1 top-0 h-16 flex items-center justify-center rounded-lg border border-dashed border-black/15 text-xs text-ink-4 pointer-events-none">
+                  {{ col.canDrop ? '還沒有項目，可以把卡片拖到這裡' : '沒有工作' }}
+                </p>
                 <draggable
                   :model-value="col.active"
                   item-key="id"
                   :group="{ name: 'tasks', put: col.canDrop }"
-                  class="flex flex-col gap-2 min-h-10"
+                  class="flex flex-col gap-2"
+                  :class="col.active.length || col.completed.length ? 'min-h-10' : 'min-h-16'"
                   ghost-class="drag-ghost"
                   :force-fallback="true"
                   :fallback-on-body="true"
@@ -141,22 +147,22 @@
           </template>
         </draggable>
 
-        <!-- 新增貯體 -->
-        <section v-if="groupBy === 'bucket'" class="w-[85vw] max-w-[284px] sm:w-[284px] shrink-0 snap-start scroll-ml-3">
-          <div v-if="addingBucket" class="h-10 flex items-center">
+        <!-- 新增分類 -->
+        <section v-if="groupBy === 'bucket'" class="w-[85vw] max-w-[292px] sm:w-[292px] shrink-0 snap-start scroll-ml-3">
+          <div v-if="addingBucket" class="h-11 flex items-center rounded-xl bg-[#ebebeb]/80 px-2">
             <input
               v-model="newBucketName"
               v-focus
               class="input font-semibold"
-              placeholder="輸入貯體名稱"
+              placeholder="輸入分類名稱"
               maxlength="100"
               @keydown.enter="addBucket"
               @keydown.esc="addingBucket = false"
               @blur="addBucket"
             />
           </div>
-          <button v-else class="h-10 px-1 text-sm font-semibold text-accent hover:underline cursor-pointer" @click="addingBucket = true">
-            新增貯體
+          <button v-else class="w-full h-11 flex items-center gap-1.5 px-3 rounded-xl border border-dashed border-black/15 text-sm font-semibold text-ink-3 hover:text-accent hover:border-accent hover:bg-white/60 cursor-pointer transition-colors" @click="addingBucket = true">
+            <Icon name="plus" :size="16" />新增分類
           </button>
         </section>
       </div>
@@ -198,6 +204,10 @@ const columns = computed(() => buildColumns(props.groupBy, props.tasks, {
 
 const addingTo = ref(null);
 
+// 分類標題前的小色點，依順序輪替，方便一眼分辨欄位
+const COL_COLORS = ['#0f6cbd', '#c239b3', '#ca5010', '#107c10', '#8764b8', '#038387', '#c19c00', '#e3008c'];
+const colColor = (i) => COL_COLORS[i % COL_COLORS.length];
+
 // 手機版欄位導覽
 const scrollEl = ref(null);
 const navEl = ref(null);
@@ -218,7 +228,7 @@ function onScroll() {
     navEl.value?.children[best]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   }
 }
-// 告訴計劃頁目前看到哪個貯體（手機版「新增工作」預設放這裡）
+// 告訴計劃頁目前看到哪個分類（手機版「新增工作」預設放這裡）
 watch([activeCol, () => props.groupBy], () => {
   const col = columns.value[activeCol.value];
   emit('active-bucket', props.groupBy === 'bucket' && col ? col.ref : null);
@@ -275,7 +285,7 @@ async function onChange(e, col, listName) {
   }
 }
 
-// 貯體排序
+// 分類排序
 async function onBucketMove(e) {
   if (!e.moved) return;
   const bucket = e.moved.element.bucket;
@@ -305,8 +315,8 @@ async function saveBucketName(col) {
 async function removeBucket(col) {
   const count = col.active.length + col.completed.length;
   const ok = await ui.confirm({
-    title: '刪除貯體',
-    message: `確定要刪除貯體「${col.title}」嗎？${count ? `\n其中的 ${count} 個工作也會一併刪除。` : ''}`,
+    title: '刪除分類',
+    message: `確定要刪除分類「${col.title}」嗎？${count ? `\n其中的 ${count} 個工作也會一併刪除。` : ''}`,
   });
   if (!ok) return;
   try {

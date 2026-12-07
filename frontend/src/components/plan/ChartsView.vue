@@ -31,10 +31,10 @@
         </div>
       </section>
 
-      <!-- 貯體 -->
+      <!-- 分類 -->
       <section class="bg-white rounded-md card-shadow p-4 sm:p-5 min-w-0">
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-base font-semibold">貯體</h3>
+          <h3 class="text-base font-semibold">分類</h3>
           <Legend />
         </div>
         <div v-if="!bucketRows.length" class="text-sm text-ink-3 py-10 text-center">沒有資料</div>

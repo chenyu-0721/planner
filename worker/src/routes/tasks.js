@@ -109,7 +109,7 @@ router.put('/:id', async (c) => {
     patch.labels = [...new Set((b.labels || []).map(Number).filter((n) => n >= 1 && n <= 25))].sort((x, y) => x - y);
   }
   if (b.bucketId !== undefined) {
-    // 只接受同一個計劃的貯體；不存在時維持原貯體（回傳的資料會反映實際結果）
+    // 只接受同一個計劃的分類；不存在時維持原分類（回傳的資料會反映實際結果）
     patch.bucketId = sql`coalesce((select ${buckets.id} from ${buckets} where ${buckets.id} = ${toId(b.bucketId)} and ${buckets.planId} = ${task.planId}), ${tasks.bucketId})`;
   }
 

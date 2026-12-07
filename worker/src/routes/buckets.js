@@ -13,7 +13,7 @@ router.use('*', requireAuth);
 
 async function loadBucket(c) {
   const bucket = await getDb(c).select().from(buckets).where(eq(buckets.id, toId(c.req.param('id')))).get();
-  if (!bucket) throw new HttpError(404, '找不到貯體');
+  if (!bucket) throw new HttpError(404, '找不到分類');
   await assertPlanAccess(c, bucket.planId);
   return bucket;
 }
@@ -22,7 +22,7 @@ router.put('/:id', async (c) => {
   const bucket = await loadBucket(c);
   const body = await c.req.json();
   const patch = {};
-  if (body.name !== undefined) patch.name = requireText(body.name, LIMITS.bucketName, '貯體名稱');
+  if (body.name !== undefined) patch.name = requireText(body.name, LIMITS.bucketName, '分類名稱');
   if (body.sortOrder !== undefined) patch.sortOrder = Number(body.sortOrder) || 0;
   const updated = Object.keys(patch).length
     ? await getDb(c).update(buckets).set(patch).where(eq(buckets.id, bucket.id)).returning().get()
@@ -30,7 +30,7 @@ router.put('/:id', async (c) => {
   return c.json({ id: updated.id, name: updated.name, sortOrder: updated.sortOrder });
 });
 
-// 刪除貯體會一併刪除其中的工作（與 Planner 相同）
+// 刪除分類會一併刪除其中的工作（與 Planner 相同）
 router.delete('/:id', async (c) => {
   const bucket = await loadBucket(c);
   const db = getDb(c);

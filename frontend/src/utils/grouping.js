@@ -3,7 +3,7 @@ import {
 } from './planner';
 
 export const GROUP_OPTIONS = [
-  { key: 'bucket', label: '貯體' },
+  { key: 'bucket', label: '分類' },
   { key: 'assignee', label: '指派對象' },
   { key: 'progress', label: '進度' },
   { key: 'dueDate', label: '到期日' },

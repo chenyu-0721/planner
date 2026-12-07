@@ -78,7 +78,7 @@
       <!-- 欄位 -->
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-4">
         <div class="col-span-2 sm:col-span-1">
-          <label class="field-label">貯體</label>
+          <label class="field-label">分類</label>
           <select class="input select" :value="task.bucketId" :disabled="!planReady" @change="save({ bucketId: Number($event.target.value) })">
             <option v-for="b in bucketOptions" :key="b.id" :value="b.id">{{ b.name }}</option>
           </select>
@@ -127,7 +127,7 @@
         <div class="flex items-center justify-between mb-1">
           <label class="field-label !mb-0">附註</label>
           <label class="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer">
-            <input type="checkbox" class="accent-accent" :checked="task.previewType === 'description'" @change="setPreview('description', $event.target.checked)" />
+            <input type="checkbox" class="accent-accent" :checked="task.previewType === 'description' || (task.previewType === 'automatic' && !task.checklist.length && !!task.notes)" @change="setPreview('description', $event.target.checked)" />
             在卡片上顯示
           </label>
         </div>
@@ -178,7 +178,7 @@
             <Icon :name="a.type === 'link' ? 'link' : a.mimeType?.startsWith('image/') ? 'image' : 'file'" :size="16" class="text-ink-3" />
             <a :href="a.url" target="_blank" rel="noopener" class="flex-1 truncate text-sm text-accent hover:underline">{{ a.name }}</a>
             <label v-if="a.mimeType?.startsWith('image/')" class="flex items-center gap-1 text-xs text-ink-3 cursor-pointer">
-              <input type="checkbox" class="accent-accent" :checked="task.previewType === 'reference'" @change="setPreview('reference', $event.target.checked)" />
+              <input type="checkbox" class="accent-accent" :checked="task.previewType === 'reference' || task.previewType === 'automatic'" @change="setPreview('reference', $event.target.checked)" />
               在卡片上顯示
             </label>
             <button class="icon-btn !size-7 touch-show opacity-0 group-hover/at:opacity-100" title="移除附件" @click="removeAttachment(a)"><Icon name="trash" :size="14" /></button>
@@ -280,7 +280,7 @@ const userMap = computed(() => Object.fromEntries(plans.users.map((u) => [u.id, 
 const assignees = computed(() => (task.value?.assigneeIds || []).map((id) => planStore.memberMap[id] || userMap.value[id]).filter(Boolean));
 const sortedChecklist = computed(() => [...(task.value?.checklist || [])].sort(bySort));
 const checkedCount = computed(() => task.value?.checklist.filter((c) => c.isChecked).length || 0);
-// 計劃資料（成員、貯體、標籤名稱）是否已載入；從「我的工作」開啟時需要稍等
+// 計劃資料（成員、分類、標籤名稱）是否已載入；從「我的工作」開啟時需要稍等
 const planReady = computed(() => !!task.value && planStore.plan?.id === task.value.planId);
 const headerPlan = computed(() => (planReady.value ? planStore.plan : task.value?.plan));
 const labelNames = computed(() => (planReady.value ? planStore.plan.labelNames : task.value?.plan?.labelNames) || {});

@@ -283,7 +283,7 @@ function closeSearch() {
 // 手機版新增工作
 const quickAddOpen = ref(false);
 const quickAddBucket = ref(null);
-const activeBucket = ref(null); // 手機看板目前看到的貯體
+const activeBucket = ref(null); // 手機看板目前看到的分類
 function openQuickAdd(bucketId) {
   quickAddBucket.value = bucketId;
   quickAddOpen.value = true;
@@ -332,7 +332,7 @@ function openSettings(tab) {
 async function removePlan() {
   const ok = await ui.confirm({
     title: '刪除計劃',
-    message: `確定要刪除「${plan.value.name}」嗎？\n計劃中的所有貯體、工作與附件都會永久刪除，無法復原。`,
+    message: `確定要刪除「${plan.value.name}」嗎？\n計劃中的所有分類、工作與附件都會永久刪除，無法復原。`,
   });
   if (!ok) return;
   try {
@@ -357,7 +357,7 @@ async function leave() {
 
 function exportCsv() {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['工作識別碼', '工作名稱', '貯體名稱', '進度', '優先順序', '指派對象', '建立日期', '開始日期', '到期日', '完成日期', '標籤', '描述', '檢查清單項目'];
+  const head = ['工作識別碼', '工作名稱', '分類名稱', '進度', '優先順序', '指派對象', '建立日期', '開始日期', '到期日', '完成日期', '標籤', '描述', '檢查清單項目'];
   const rows = planStore.tasks.map((t) => [
     t.id,
     t.title,

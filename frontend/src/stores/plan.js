@@ -8,7 +8,7 @@ const cache = new Map();
 const CACHE_LIMIT = 10;
 let loadSeq = 0;
 
-// 目前開啟的計劃（貯體、工作、成員）
+// 目前開啟的計劃（分類、工作、成員）
 export const usePlanStore = defineStore('plan', {
   state: () => ({
     plan: null,
@@ -97,7 +97,7 @@ export const usePlanStore = defineStore('plan', {
       usePlansStore().fetch();
     },
 
-    /* ---- 貯體 ---- */
+    /* ---- 分類 ---- */
     async createBucket(name) {
       const max = Math.max(0, ...this.buckets.map((b) => b.sortOrder));
       const b = await api.post(`/plans/${this.plan.id}/buckets`, { name, sortOrder: max + 1 });

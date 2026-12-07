@@ -39,7 +39,7 @@
     <div v-else-if="view === 'list'" class="flex-1 min-h-0 overflow-auto thin-scroll px-3 sm:px-6 py-3 sm:py-4">
       <div class="bg-white rounded-md card-shadow md:min-w-[860px]">
         <div class="grid grid-cols-[40px_minmax(0,1fr)_64px] md:grid-cols-[44px_minmax(220px,2fr)_minmax(160px,1.2fr)_minmax(110px,1fr)_110px_100px_110px] items-center h-10 pr-3 text-xs font-semibold text-ink-3 border-b border-line">
-          <div></div><div>工作名稱</div><div class="hidden md:block">計劃</div><div class="hidden md:block">貯體</div><div class="hidden md:block">進度</div><div class="hidden md:block">優先順序</div><div>到期日</div>
+          <div></div><div>工作名稱</div><div class="hidden md:block">計劃</div><div class="hidden md:block">分類</div><div class="hidden md:block">進度</div><div class="hidden md:block">優先順序</div><div>到期日</div>
         </div>
         <div v-if="!filtered.length" class="py-12 text-center text-sm text-ink-3">沒有工作</div>
         <div v-for="t in filtered" :key="t.id"

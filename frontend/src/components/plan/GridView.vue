@@ -128,7 +128,7 @@ const cols = [
   { key: 'assignee', label: '指派對象' },
   { key: 'startDate', label: '開始日期' },
   { key: 'dueDate', label: '到期日' },
-  { key: 'bucket', label: '貯體' },
+  { key: 'bucket', label: '分類' },
   { key: 'progress', label: '進度' },
   { key: 'priority', label: '優先順序' },
   { key: 'labels', label: '標籤' },

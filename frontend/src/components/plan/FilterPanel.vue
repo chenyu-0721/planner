@@ -32,7 +32,7 @@
       </Check>
     </Section>
 
-    <Section v-if="buckets.length" title="貯體" :count="modelValue.buckets.length">
+    <Section v-if="buckets.length" title="分類" :count="modelValue.buckets.length">
       <Check v-for="b in buckets" :key="b.id" :checked="modelValue.buckets.includes(b.id)" @toggle="toggle('buckets', b.id)">
         <span class="truncate">{{ b.name }}</span>
       </Check>

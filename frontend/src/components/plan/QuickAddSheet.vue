@@ -1,5 +1,5 @@
 <template>
-  <!-- 手機版：從底部彈出的「新增工作」，可以選要放在哪個貯體 -->
+  <!-- 手機版：從底部彈出的「新增工作」，可以選要放在哪個分類 -->
   <Teleport to="body">
     <Transition name="fade">
       <div v-if="modelValue" class="fixed inset-0 z-40 bg-black/40" @click="$emit('update:modelValue', false)"></div>

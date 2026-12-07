@@ -104,7 +104,7 @@ export const myPlanIdsQuery = (db, userId) => db.select({ id: planMembers.planId
 /**
  * 卡片需要的工作摘要所用的查詢（可和其他查詢放進同一個 batch）
  * @param where 工作的篩選條件
- * @param withPlanBucket 是否附上計劃與貯體名稱（我的工作 / 我的一天）
+ * @param withPlanBucket 是否附上計劃與分類名稱（我的工作 / 我的一天）
  */
 export function taskSummaryQueries(c, where, { withPlanBucket = false, prefix = '' } = {}) {
   const db = getDb(c);

@@ -1,11 +1,11 @@
 <template>
   <div
-    class="group relative bg-white rounded-md card-shadow hover:card-shadow-hover cursor-pointer select-none transition-shadow"
+    class="group relative bg-white rounded-lg card-shadow hover:card-shadow-hover cursor-pointer select-none transition-shadow"
     :class="[done ? 'opacity-90' : '', ui.detail?.taskId === task.id ? 'ring-2 ring-accent' : '']"
     @click="ui.openTask(task)"
   >
     <!-- 圖片預覽 -->
-    <img v-if="previewImage" :src="previewImage.url" class="w-full max-h-40 object-cover rounded-t-md" alt="" />
+    <img v-if="previewImage" :src="previewImage.url" class="w-full h-32 object-cover rounded-t-lg" alt="" loading="lazy" />
 
     <div class="px-3 pt-2.5 pb-2.5">
       <div v-if="showPlan && task.plan" class="flex items-center gap-1.5 mb-1.5 text-xs text-ink-3">
@@ -48,8 +48,29 @@
         </Popover>
       </div>
 
-      <!-- 附註預覽 -->
-      <p v-if="preview === 'description'" class="mt-1.5 ml-6 text-xs text-ink-3 line-clamp-4 whitespace-pre-line">{{ task.notes }}</p>
+      <!-- 附註預覽（自動模式只顯示前兩行） -->
+      <p
+        v-if="preview === 'description'"
+        class="mt-1 ml-6 text-xs leading-[18px] text-ink-3 whitespace-pre-line"
+        :class="task.previewType === 'description' ? 'line-clamp-4' : 'line-clamp-2'"
+      >{{ task.notes }}</p>
+
+      <!-- 連結：直接點開（訂房、地圖、官網…） -->
+      <div v-if="links.length" class="mt-1.5 ml-6 flex flex-wrap gap-1">
+        <a
+          v-for="l in links.slice(0, 2)"
+          :key="l.id"
+          :href="l.url"
+          target="_blank"
+          rel="noopener"
+          class="inline-flex items-center gap-1 max-w-full h-6 px-2 rounded-full bg-accent-light text-[11px] font-semibold text-accent hover:bg-[#dbeafa]"
+          :title="l.name ? `${l.name}\n${l.url}` : l.url"
+          @click.stop
+        >
+          <Icon name="link" :size="11" class="shrink-0" /><span class="truncate">{{ hostOf(l.url) }}</span>
+        </a>
+        <span v-if="links.length > 2" class="h-6 inline-flex items-center text-[11px] text-ink-4">+{{ links.length - 2 }}</span>
+      </div>
 
       <!-- 檢查清單預覽 -->
       <div v-if="preview === 'checklist'" class="mt-1.5 ml-[22px] space-y-0.5">
@@ -79,7 +100,7 @@
         </span>
         <span v-if="task.notes && preview !== 'description'" class="inline-flex" title="此工作有附註"><Icon name="notes" :size="14" /></span>
         <span v-if="task.checklistTotal" class="inline-flex items-center gap-1" title="檢查清單"><Icon name="checklist" :size="14" />{{ task.checklistDone }}/{{ task.checklistTotal }}</span>
-        <span v-if="task.attachments.length" class="inline-flex items-center gap-1" title="附件"><Icon name="paperclip" :size="13" />{{ task.attachments.length }}</span>
+        <span v-if="files.length" class="inline-flex items-center gap-1" title="附件"><Icon name="paperclip" :size="13" />{{ files.length }}</span>
         <span v-if="task.commentCount" class="inline-flex items-center gap-1" title="意見"><Icon name="comment" :size="13" />{{ task.commentCount }}</span>
         <span v-if="task.inMyDay" class="inline-flex text-[#ca5010]" title="在「我的一天」中"><Icon name="sun" :size="14" /></span>
 
@@ -127,22 +148,37 @@ const assignees = computed(() => props.task.assigneeIds
   .map((id) => planStore.memberMap[id] || userMap.value[id])
   .filter(Boolean));
 
-const previewImage = computed(() => (props.task.previewType === 'reference'
-  ? props.task.attachments.find((a) => a.mimeType?.startsWith('image/'))
+const links = computed(() => props.task.attachments.filter((a) => a.type === 'link'));
+const files = computed(() => props.task.attachments.filter((a) => a.type !== 'link'));
+// 連結顯示網域（booking.com、airbnb.com.tw…），比較候選時一眼看出來源
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+// 圖片預覽：指定「參考」或自動模式下有圖片附件時顯示（例如民宿照片）
+const previewImage = computed(() => (['reference', 'automatic'].includes(props.task.previewType) && !done.value
+  ? files.value.find((a) => a.mimeType?.startsWith('image/'))
   : null));
 
 const preview = computed(() => {
   const t = props.task;
   if (t.previewType === 'description') return t.notes ? 'description' : null;
   if (t.previewType === 'checklist') return t.checklistTotal ? 'checklist' : null;
-  if (t.previewType === 'automatic' && t.checklistTotal && !done.value) return 'checklist';
+  if (t.previewType === 'automatic' && !done.value) {
+    if (t.checklistTotal) return 'checklist';
+    if (t.notes) return 'description';
+  }
   return null;
 });
 
 const hasFooter = computed(() => {
   const t = props.task;
-  return t.progress === 50 || t.priority !== 5 || t.dueDate || done.value || t.notes || t.checklistTotal
-    || t.attachments.length || t.commentCount || t.inMyDay || t.assigneeIds.length;
+  return t.progress === 50 || t.priority !== 5 || t.dueDate || done.value || (t.notes && preview.value !== 'description')
+    || t.checklistTotal || files.value.length || t.commentCount || t.inMyDay || t.assigneeIds.length;
 });
 
 async function toggleComplete() {
