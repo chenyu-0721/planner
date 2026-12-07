@@ -264,6 +264,8 @@ export const tripBookings = sqliteTable('trip_bookings', {
   startAt: text('start_at'), // 出發 / 入住
   endAt: text('end_at'), // 抵達 / 退房
   fromPlace: text('from_place'), // 出發地（機場、車站）或住宿地址
+  lat: real('lat'), // 位置（目前用於住宿：顯示在地圖上、每天從住宿出發 / 回住宿）
+  lng: real('lng'),
   toPlace: text('to_place'),
   reference: text('reference'), // 訂位代號、確認碼
   cost: real('cost'),

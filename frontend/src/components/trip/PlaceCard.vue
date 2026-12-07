@@ -14,6 +14,19 @@
         <button class="icon-btn !size-8 shrink-0 -mr-1" title="關閉" @click="$emit('close')"><Icon name="x" :size="16" /></button>
       </div>
 
+      <!-- 正在設定住宿位置 -->
+      <template v-if="lodging">
+        <div class="mx-4 mb-2 rounded-lg bg-[#f1ecf9] text-[#6b4fa0] text-xs px-3 py-2">🏨 {{ lodging.label }}</div>
+        <div class="flex items-center gap-2 px-4 pb-4 pt-1">
+          <button class="btn !h-10 !rounded-full flex-1 min-w-0 bg-[#6b4fa0] text-white hover:bg-[#5a3f8c]" :disabled="saving" @click="$emit('lodging')">
+            <span class="truncate">🏨 {{ lodging.action }}</span>
+          </button>
+          <a :href="googlePlaceUrl(place)" target="_blank" rel="noopener" class="icon-btn !size-10 !rounded-full border border-line-2 shrink-0" title="在 Google 地圖查看（評論、價格）">
+            <Icon name="external" :size="16" />
+          </a>
+        </div>
+      </template>
+      <template v-else>
       <div v-if="lane" class="mx-4 mb-2 rounded-lg bg-accent-light text-accent text-xs px-3 py-2">
         加入 <b>{{ lane.member.displayName }}</b> 的{{ lane.phaseLabel }}路線（{{ dayTitle(lane.date) }}）
       </div>
@@ -49,10 +62,15 @@
         <button class="icon-btn !size-10 !rounded-full border border-line-2 shrink-0" title="填寫時間、花費等詳細資料" @click="$emit('detail', { date: target, category })">
           <Icon name="pencil" :size="16" />
         </button>
+        <!-- 看起來是飯店、民宿：可以直接設為住宿 -->
+        <button v-if="!lane && category === 'hotel'" class="icon-btn !size-10 !rounded-full border border-[#cbbfe0] bg-[#f7f4fb] shrink-0" title="設為住宿（顯示在「住宿」分頁與地圖上）" @click="$emit('lodging')">
+          <span class="text-base leading-none">🏨</span>
+        </button>
         <a :href="googlePlaceUrl(place)" target="_blank" rel="noopener" class="icon-btn !size-10 !rounded-full border border-line-2 shrink-0" title="在 Google 地圖查看（評論、營業時間）">
           <Icon name="external" :size="16" />
         </a>
       </div>
+      </template>
     </template>
 
     <!-- 已在行程中的地點 -->
@@ -132,8 +150,9 @@ const props = defineProps({
   color: { type: String, default: '#8a8886' },
   saving: { type: Boolean, default: false },
   sheetHandle: { type: Boolean, default: false },
+  lodging: { type: Object, default: null }, // 正在設定住宿位置：{ label, action }
 });
-const emit = defineEmits(['add', 'detail', 'close', 'edit', 'schedule', 'backup', 'replace', 'delete']);
+const emit = defineEmits(['add', 'detail', 'close', 'edit', 'schedule', 'backup', 'replace', 'delete', 'lodging']);
 
 const target = ref(null);
 watch(() => [props.place, props.defaultDate], () => {

@@ -2,22 +2,22 @@
   <div class="p-3 space-y-3">
     <div class="flex items-center gap-2">
       <div class="text-xs text-ink-3 flex-1 min-w-0 leading-5">
-        機票、住宿、車票、租車、門票集中放在這裡，訂位代號一鍵複製。<template v-if="total">合計 {{ fmtCost(total) }}（已計入花費）</template>
+        機票、車票、租車、門票集中放在這裡，訂位代號一鍵複製（住宿在「住宿」分頁）。<template v-if="total">合計 {{ fmtCost(total) }}（已計入花費）</template>
       </div>
       <Popover close-on-click placement="bottom-end">
         <template #trigger>
           <button class="btn btn-primary !h-8 !rounded-full shrink-0"><Icon name="plus" :size="15" />新增</button>
         </template>
-        <button v-for="k in BOOKING_KINDS" :key="k.key" class="menu-item" @click="$emit('add', k.key)"><span class="w-4">{{ k.emoji }}</span>{{ k.label }}</button>
+        <button v-for="k in KINDS" :key="k.key" class="menu-item" @click="$emit('add', k.key)"><span class="w-4">{{ k.emoji }}</span>{{ k.label }}</button>
       </Popover>
     </div>
 
     <div v-if="!bookings.length" class="rounded-xl border border-dashed border-line-2 bg-white px-4 py-6 text-center">
       <div class="text-2xl mb-1">🎫</div>
       <div class="text-sm font-semibold mb-1">還沒有預訂</div>
-      <p class="text-xs leading-5 text-ink-3 mb-3">新增機票、住宿等預訂後，會顯示在當天行程的最上面。</p>
+      <p class="text-xs leading-5 text-ink-3 mb-3">新增機票、車票等預訂後，會顯示在當天行程的最上面。</p>
       <div class="flex flex-wrap justify-center gap-1.5">
-        <button v-for="k in BOOKING_KINDS.slice(0, 4)" :key="k.key" class="btn btn-default !h-8 !rounded-full" @click="$emit('add', k.key)">{{ k.emoji }} {{ k.label }}</button>
+        <button v-for="k in KINDS.slice(0, 4)" :key="k.key" class="btn btn-default !h-8 !rounded-full" @click="$emit('add', k.key)">{{ k.emoji }} {{ k.label }}</button>
       </div>
     </div>
 
@@ -81,6 +81,7 @@ const props = defineProps({
 defineEmits(['add', 'edit']);
 
 const ui = useUiStore();
+const KINDS = BOOKING_KINDS.filter((k) => k.key !== 'hotel'); // 住宿有自己的分頁
 const total = computed(() => props.bookings.reduce((sum, b) => sum + toTripMoney(b.cost, b.currency), 0));
 const nights = (b) => (b.kind === 'hotel' && b.startAt && b.endAt ? diffDays(b.endAt.slice(0, 10), b.startAt.slice(0, 10)) : 0);
 

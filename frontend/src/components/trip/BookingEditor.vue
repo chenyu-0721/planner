@@ -30,6 +30,14 @@
         </div>
       </div>
 
+      <!-- 住宿位置：顯示在地圖上、每天從住宿出發 -->
+      <div v-if="form.kind === 'hotel'" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs" :class="form.lat != null ? 'bg-[#f1ecf9] text-[#6b4fa0]' : 'bg-[#f5f5f5] text-ink-3'">
+        <Icon name="pin" :size="14" class="shrink-0" />
+        <span class="flex-1 min-w-0">{{ form.lat != null ? '已設定位置，會顯示在地圖上' : '還沒設定位置' }}</span>
+        <button v-if="form.id" type="button" class="shrink-0 font-semibold hover:underline cursor-pointer" @click="$emit('locate', modelValue)">{{ form.lat != null ? '重新選位置' : '在地圖上選' }}</button>
+        <button v-if="form.lat != null" type="button" class="shrink-0 hover:underline cursor-pointer" @click="form.lat = null; form.lng = null">清除</button>
+      </div>
+
       <div class="grid grid-cols-2 gap-3">
         <div class="min-w-0">
           <label class="field-label">{{ kind.start }}（當地時間）</label>
@@ -95,7 +103,7 @@ const props = defineProps({
   modelValue: { type: Object, default: null }, // 編輯中的預訂（新增時沒有 id，可帶 kind、startDate）
   saving: { type: Boolean, default: false },
 });
-const emit = defineEmits(['update:modelValue', 'save', 'delete']);
+const emit = defineEmits(['update:modelValue', 'save', 'delete', 'locate']);
 
 const form = reactive({});
 const error = ref('');
@@ -113,13 +121,15 @@ watch(() => props.modelValue, async (v) => {
     toPlace: v.toPlace || '',
     startDate: v.startAt?.slice(0, 10) || v.startDate || '',
     startTime: v.startAt?.slice(11, 16) || '',
-    endDate: v.endAt?.slice(0, 10) || '',
+    endDate: v.endAt?.slice(0, 10) || v.endDate || '',
     endTime: v.endAt?.slice(11, 16) || '',
     reference: v.reference || '',
     cost: v.cost ?? '',
     currency: v.currency || null,
     url: v.url || '',
     notes: v.notes || '',
+    lat: v.lat ?? null,
+    lng: v.lng ?? null,
   });
   await nextTick();
   titleEl.value?.focus();
@@ -163,6 +173,8 @@ function save() {
     currency: form.currency || null,
     url: url || null,
     notes: form.notes || null,
+    lat: form.kind === 'hotel' ? form.lat : null,
+    lng: form.kind === 'hotel' ? form.lng : null,
   });
 }
 </script>

@@ -64,6 +64,13 @@
       "when": 1795401556191,
       "tag": "0008_international",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796621816918,
+      "tag": "0009_lodging_location",
+      "breakpoints": true
     }
   ]
 }

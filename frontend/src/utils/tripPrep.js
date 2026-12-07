@@ -105,3 +105,59 @@ export const CHECKLIST_TEMPLATES = [
     ],
   },
 ];
+
+/* ---------- 住宿 ---------- */
+export const isLodging = (b) => b.kind === 'hotel';
+const lodgingStart = (b) => b.startAt?.slice(0, 10) || '';
+// 沒填退房日：當作住一晚
+const lodgingEnd = (b) => b.endAt?.slice(0, 10) || '';
+
+/** 住某一晚（date 當天晚上）的住宿：入住日 ≤ date < 退房日 */
+export function lodgingOn(bookings, date) {
+  return bookings.find((b) => {
+    if (!isLodging(b)) return false;
+    const start = lodgingStart(b);
+    if (!start) return false;
+    const end = lodgingEnd(b);
+    return end && end > start ? start <= date && date < end : start === date;
+  }) || null;
+}
+
+/** 幾晚 */
+export function lodgingNights(b) {
+  const start = lodgingStart(b);
+  const end = lodgingEnd(b);
+  if (!start) return 0;
+  if (!end || end <= start) return 1;
+  return Math.round((parseDate(end) - parseDate(start)) / 86400000);
+}
+
+/**
+ * 行程的每一晚（最後一天不用住）配上住宿；連續住同一間的合併成一段
+ * 回傳 [{ booking | null, nights: [day...] }]
+ */
+export function lodgingPlan(bookings, days) {
+  const segments = [];
+  for (const day of days.slice(0, -1)) {
+    const b = lodgingOn(bookings, day.date);
+    const last = segments[segments.length - 1];
+    if (last && last.booking && b && last.booking.id === b.id) last.nights.push(day);
+    else if (last && !last.booking && !b) last.nights.push(day);
+    else segments.push({ booking: b, nights: [day] });
+  }
+  return segments;
+}
+
+/** 某天早上從哪裡出發（前一晚的住宿）、晚上回哪裡（當晚的住宿） */
+export function lodgingAround(bookings, date, prevDate) {
+  return {
+    morning: prevDate ? lodgingOn(bookings, prevDate) : null,
+    night: lodgingOn(bookings, date),
+  };
+}
+
+/** Google 地圖：有座標用座標，否則用名稱 + 地址搜尋 */
+export function lodgingMapUrl(b) {
+  const q = b.lat != null ? `${b.lat},${b.lng}` : [b.title, b.fromPlace].filter(Boolean).join(' ');
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+}

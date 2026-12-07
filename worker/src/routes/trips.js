@@ -421,6 +421,21 @@ function bookingFields(b, partial) {
   if (has('cost')) patch.cost = moneyOrNull(b.cost, '金額');
   if (has('currency')) patch.currency = currencyOrNull(b.currency);
   if (has('notes')) patch.notes = optionalText(b.notes, LIMITS.bookingNotes, '備註') || null;
+  if (has('lat') || has('lng')) {
+    // 位置可清除（兩個都給 null）；有值時兩個都要合理
+    if (b.lat == null && b.lng == null) {
+      patch.lat = null;
+      patch.lng = null;
+    } else {
+      const lat = Number(b.lat);
+      const lng = Number(b.lng);
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+        throw new HttpError(400, '位置座標不正確');
+      }
+      patch.lat = lat;
+      patch.lng = lng;
+    }
+  }
   if (has('url')) {
     const url = optionalText(b.url, LIMITS.bookingUrl, '連結')?.trim() || null;
     if (url && !/^https?:\/\//i.test(url)) throw new HttpError(400, '連結請以 http:// 或 https:// 開頭');

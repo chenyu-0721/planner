@@ -12,26 +12,26 @@
     <!-- ===== 行程面板：電腦是左側欄，手機是可以上下拉的底部抽屜 ===== -->
     <aside
       class="flex flex-col bg-white min-h-0"
-      :class="ui.isMobile
+      :class="compact
         ? ['absolute inset-x-0 bottom-0 z-30 rounded-t-2xl shadow-[0_-4px_18px_rgba(0,0,0,.16)]', sheetDragging ? '' : 'transition-[height] duration-200 ease-out']
-        : 'relative z-10 w-[400px] lg:w-[440px] shrink-0 border-r border-line'"
-      :style="ui.isMobile ? { height: `${sheetHeight}px` } : null"
+        : 'relative z-10 w-[clamp(360px,38%,460px)] shrink-0 border-r border-line'"
+      :style="compact ? { height: `${sheetHeight}px` } : null"
     >
       <!-- 抽屜把手（手機）：拖曳或點一下切換高度 -->
-      <div v-if="ui.isMobile" class="shrink-0 touch-none" @pointerdown="onGripDown">
+      <div v-if="compact" class="shrink-0 touch-none" @pointerdown="onGripDown">
         <div class="pt-2 pb-1 flex justify-center"><span class="w-10 h-1.5 rounded-full bg-line-2"></span></div>
       </div>
 
       <!-- 行程標頭 -->
-      <header class="shrink-0 px-4 pt-2 md:pt-4 pb-2 flex items-start gap-3" :class="ui.isMobile ? 'touch-none' : ''" @pointerdown="ui.isMobile && onGripDown($event)">
-        <TripIcon :color="trip.color" :size="ui.isMobile ? 34 : 40" class="shrink-0" />
+      <header class="shrink-0 px-4 pt-1.5 md:pt-4 pb-2.5 flex items-center gap-3" :class="compact ? 'touch-none' : ''" @pointerdown="compact && onGripDown($event)">
+        <span class="size-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-[0_4px_10px_rgba(0,0,0,.12)]" :style="{ background: tripColor }">
+          <Icon name="plane" :size="22" />
+        </span>
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1 min-w-0">
-            <h1 class="text-base md:text-lg font-semibold truncate leading-6">{{ trip.name }}</h1>
-          </div>
-          <div class="text-xs text-ink-3 flex flex-wrap gap-x-2 leading-5">
-            <span>{{ fmtTripRange(trip) }}</span>
-            <span v-if="countdown" class="text-accent font-semibold">{{ countdown }}</span>
+          <h1 class="text-[17px] md:text-lg font-bold truncate leading-6">{{ trip.name }}</h1>
+          <div class="text-xs text-ink-3 flex flex-wrap items-center gap-x-1.5 leading-5">
+            <span class="tabular-nums">{{ fmtTripRange(trip) }}</span>
+            <span v-if="countdown" class="inline-flex items-center h-[18px] px-1.5 rounded-full text-[11px] font-semibold" :class="countdown === '旅行中' ? 'bg-[#dff6dd] text-[#0e700e]' : 'bg-accent-light text-accent'">{{ countdown }}</span>
           </div>
         </div>
         <Popover placement="bottom-end">
@@ -86,35 +86,37 @@
         </Popover>
       </header>
 
-      <!-- 花費摘要 -->
-      <button
-        type="button"
-        class="shrink-0 mx-4 mb-2 flex items-center gap-2 rounded-lg bg-[#f5f5f5] hover:bg-hover px-3 h-9 text-xs cursor-pointer"
-        title="預算與花費統計"
-        @pointerdown.stop
-        @click="budgetOpen = true"
-      >
-        <Icon name="wallet" :size="14" class="text-ink-3 shrink-0" />
-        <span class="text-ink-2">預估花費</span>
-        <span class="font-semibold tabular-nums" :class="overBudget ? 'text-[#c50f1f]' : ''">{{ fmtCost(totalCost) }}</span>
-        <span v-if="trip.budget" class="text-ink-3 tabular-nums">／預算 {{ fmtCost(trip.budget) }}</span>
-        <span v-if="trip.budget" class="flex-1 h-1.5 rounded-full bg-white overflow-hidden min-w-8">
-          <span class="block h-full rounded-full" :class="overBudget ? 'bg-[#c50f1f]' : 'bg-[#107c10]'" :style="{ width: `${Math.min(100, (totalCost / trip.budget) * 100)}%` }"></span>
-        </span>
-        <span v-else class="flex-1"></span>
-        <span v-if="members.length > 1 && totalCost" class="text-ink-3 shrink-0">每人約 {{ fmtCost(Math.round(totalCost / members.length)) }}</span>
-      </button>
+      <!-- 摘要：點了到對應的分頁 / 預算 -->
+      <div class="shrink-0 grid grid-cols-3 gap-1.5 px-4 pb-2.5" @pointerdown.stop>
+        <button type="button" class="trip-tile" title="行程地點" @click="setTab('plan')">
+          <span class="trip-tile-label">📍 地點</span>
+          <span class="trip-tile-value">{{ plannedCount }}<small> 個・{{ days.length }} 天</small></span>
+        </button>
+        <button type="button" class="trip-tile" :class="lodgingStats.total && lodgingStats.covered < lodgingStats.total ? '!border-[#d9cdee]' : ''" title="住宿" @click="setTab('lodging')">
+          <span class="trip-tile-label">🏨 住宿</span>
+          <span v-if="lodgingStats.total" class="trip-tile-value">{{ lodgingStats.covered }}<small>/{{ lodgingStats.total }} 晚</small></span>
+          <span v-else class="trip-tile-value"><small>不用過夜</small></span>
+        </button>
+        <button type="button" class="trip-tile" title="預算與花費統計" @click="budgetOpen = true">
+          <span class="trip-tile-label">💰 花費<template v-if="members.length > 1 && totalCost">・每人</template></span>
+          <span class="trip-tile-value" :class="overBudget ? 'text-[#c50f1f]' : ''">{{ fmtCost(members.length > 1 && totalCost ? Math.round(totalCost / members.length) : totalCost) }}</span>
+          <span v-if="trip.budget" class="absolute inset-x-2.5 bottom-1.5 h-1 rounded-full bg-[#ececec] overflow-hidden">
+            <span class="block h-full rounded-full" :class="overBudget ? 'bg-[#c50f1f]' : 'bg-[#107c10]'" :style="{ width: `${Math.min(100, (totalCost / trip.budget) * 100)}%` }"></span>
+          </span>
+        </button>
+      </div>
 
       <!-- 分頁 -->
-      <nav class="shrink-0 flex px-2 border-b border-line" @pointerdown.stop>
+      <nav class="shrink-0 flex gap-0.5 mx-3 mb-2 p-1 rounded-xl bg-[#f0f0f0]" @pointerdown.stop>
         <button
           v-for="t in tabs"
           :key="t.key"
-          class="flex-1 h-10 flex items-center justify-center gap-1 text-[13px] border-b-[3px] cursor-pointer whitespace-nowrap"
-          :class="tab === t.key ? 'border-brand font-semibold text-ink' : 'border-transparent text-ink-3 hover:text-ink'"
+          class="relative flex-1 min-w-0 h-9 flex items-center justify-center gap-1 rounded-lg text-[13px] cursor-pointer whitespace-nowrap transition-colors"
+          :class="tab === t.key ? 'bg-white font-semibold text-ink shadow-[0_1px_3px_rgba(0,0,0,.12)]' : 'text-ink-3 hover:text-ink'"
           @click="setTab(t.key)"
         >
-          {{ t.label }}<span v-if="t.badge" class="text-[11px] px-1.5 rounded-full" :class="tab === t.key ? 'bg-accent-light text-accent' : 'bg-hover'">{{ t.badge }}</span>
+          <span class="text-sm leading-none">{{ t.emoji }}</span><span class="truncate">{{ t.label }}</span>
+          <span v-if="t.badge" class="absolute -top-1 right-0.5 min-w-4 h-4 px-1 rounded-full text-[10px] leading-4 font-semibold" :class="t.warn ? 'bg-[#c50f1f] text-white' : 'bg-[#d8d8d8] text-ink-2'">{{ t.badge }}</span>
         </button>
       </nav>
 
@@ -132,7 +134,7 @@
             </div>
           </div>
 
-          <div class="p-3 space-y-5">
+          <div class="p-3 space-y-3">
             <!-- 預設交通方式 -->
             <div class="flex items-center gap-2 text-xs text-ink-3 whitespace-nowrap" title="兩個地點中間的卡片可以改單一路段的交通方式（例如高鐵、飛機）">
               <span>預設交通</span>
@@ -156,13 +158,18 @@
               <button class="btn btn-primary !rounded-full mt-3" @click="focusSearch"><Icon name="search" :size="15" />搜尋地點</button>
             </div>
 
-            <section v-for="g in visibleGroups" :key="g.key">
-              <header class="flex items-center gap-2 mb-1">
-                <span class="w-1 h-5 rounded" :style="{ background: g.color }"></span>
-                <h3 class="font-semibold text-sm whitespace-nowrap shrink-0">{{ g.title }}</h3>
-                <span class="text-xs text-ink-3 truncate min-w-0">{{ g.subtitle }}</span>
-                <div class="flex-1"></div>
-                <span v-if="g.cost" class="text-xs text-ink-3 whitespace-nowrap shrink-0">{{ fmtCost(g.cost) }}</span>
+            <section v-for="g in visibleGroups" :key="g.key" class="rounded-2xl bg-white border border-line px-3 pt-3 pb-2.5">
+              <header class="flex items-center gap-2.5 mb-1.5">
+                <span class="size-10 rounded-xl text-white flex flex-col items-center justify-center leading-none shrink-0" :style="{ background: g.color }">
+                  <span class="text-[9px] font-semibold opacity-85 tracking-wide">DAY</span>
+                  <span class="text-[17px] font-bold">{{ g.index + 1 }}</span>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <h3 class="font-semibold text-[15px] leading-5 truncate">{{ g.subtitle }}</h3>
+                  <div class="text-xs text-ink-3 leading-5 truncate">
+                    {{ g.stops.length ? `${g.stops.length} 個地點` : '還沒有地點' }}<template v-if="g.cost">・{{ fmtCost(g.cost) }}</template>
+                  </div>
+                </div>
                 <a
                   v-if="g.stops.length"
                   :href="googleDirectionsUrl(g.stops, trip.travelMode)"
@@ -193,7 +200,7 @@
               </header>
 
               <!-- 天氣、時差、距離 -->
-              <div class="mb-2 pl-3 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-3">
+              <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-3">
                 <span v-if="dayWeather(g)" class="flex items-center gap-1 text-ink-2" :title="`天氣預報（${dayWeather(g).place}附近，Open-Meteo）`">
                   <span class="text-sm leading-none">{{ weatherInfo(dayWeather(g).code).emoji }}</span>
                   {{ weatherInfo(dayWeather(g).code).label }}
@@ -207,7 +214,14 @@
                 </span>
               </div>
 
-              <!-- 這天的預訂（機票、住宿…） -->
+              <!-- 早上從住宿出發 -->
+              <button v-if="g.lodging.morning" type="button" class="lodging-row mb-1.5" @click="focusLodging(g.lodging.morning)">
+                <span class="lodging-row-icon">🏨</span>
+                <span class="min-w-0 flex-1 truncate"><span class="text-ink-3">從</span> <b>{{ g.lodging.morning.title }}</b> <span class="text-ink-3">出發</span></span>
+                <span v-if="g.lodging.morning.endAt?.slice(0, 10) === g.date && g.lodging.morning.endAt.length > 10" class="shrink-0 text-[11px] text-ink-3 tabular-nums">{{ g.lodging.morning.endAt.slice(11, 16) }} 退房</span>
+              </button>
+
+              <!-- 這天的預訂（機票、車票…） -->
               <div v-if="g.bookings.length" class="mb-2 space-y-1">
                 <button
                   v-for="row in g.bookings"
@@ -298,6 +312,19 @@
                 搜尋或點地圖加入地點，也可以從其他天拖曳過來
               </div>
 
+              <!-- 晚上住哪裡（最後一天不用） -->
+              <template v-if="g.index < days.length - 1">
+                <button v-if="g.lodging.night" type="button" class="lodging-row mt-1.5" @click="focusLodging(g.lodging.night)">
+                  <span class="lodging-row-icon">🌙</span>
+                  <span class="min-w-0 flex-1 truncate"><span class="text-ink-3">晚上住</span> <b>{{ g.lodging.night.title }}</b></span>
+                  <span v-if="g.lodging.night.startAt?.slice(0, 10) === g.date && g.lodging.night.startAt.length > 10" class="shrink-0 text-[11px] text-ink-3 tabular-nums">{{ g.lodging.night.startAt.slice(11, 16) }} 入住</span>
+                  <span v-if="g.lodging.night.lat == null" class="shrink-0 text-[11px] text-[#a4262c]">未設定位置</span>
+                </button>
+                <button v-else type="button" class="mt-1.5 w-full h-9 flex items-center gap-2 px-2.5 rounded-xl border border-dashed border-[#d9cdee] text-xs text-[#6b4fa0] hover:bg-[#f7f4fb] cursor-pointer" @click="startLodging(g.date)">
+                  🌙 今晚住哪？<span class="text-ink-4">點這裡搜尋飯店、民宿</span>
+                </button>
+              </template>
+
               <DayLanes
                 v-if="g.returnLanes.length || laneOpen[`${g.date}|return`]"
                 phase="return"
@@ -380,8 +407,20 @@
           @delete="deleteStop"
         />
 
+        <!-- ===== 住宿 ===== -->
+        <LodgingPanel
+          v-else-if="tab === 'lodging'"
+          :bookings="bookings"
+          :days="days"
+          :focus-id="lodgingFocusId"
+          @add="(date) => startLodging(date)"
+          @edit="(b) => (bookingEditing = b)"
+          @locate="(b) => startLodging(null, b)"
+          @focus="focusLodging"
+        />
+
         <!-- ===== 預訂 ===== -->
-        <BookingsPanel v-else-if="tab === 'bookings'" :bookings="bookings" :days="days" @add="(kind) => newBooking(kind)" @edit="(b) => (bookingEditing = b)" />
+        <BookingsPanel v-else-if="tab === 'bookings'" :bookings="otherBookings" :days="days" @add="(kind) => newBooking(kind)" @edit="(b) => (bookingEditing = b)" />
 
         <!-- ===== 準備 ===== -->
         <ChecklistPanel
@@ -393,12 +432,12 @@
           @update="updateChecklist"
           @delete="deleteChecklist"
         />
-        <div v-if="ui.isMobile" class="h-[env(safe-area-inset-bottom)]"></div>
+        <div v-if="compact" class="h-[env(safe-area-inset-bottom)]"></div>
       </div>
     </aside>
 
     <!-- ===== 地圖 ===== -->
-    <div class="min-w-0" :class="ui.isMobile ? 'absolute inset-0' : 'relative flex-1'">
+    <div class="min-w-0" :class="compact ? 'absolute inset-0' : 'relative flex-1'">
       <TripMap
         ref="mapRef"
         :days="days"
@@ -411,7 +450,9 @@
         :preview="preview"
         :insets="mapInsets"
         :card-pad="cardPad"
+        :lodgings="mapLodgings"
         @select="openStopCard"
+        @lodging="onMapLodging"
         @move="onMarkerMove"
         @place="onMapPlace"
         @blank="closeCard"
@@ -419,7 +460,13 @@
 
       <!-- 搜尋列 -->
       <div class="absolute z-20 top-3 left-3 right-3 md:right-auto md:w-[min(400px,calc(100%-180px))] space-y-2">
-        <PlaceSearch ref="searchRef" :center="searchCenter" :placeholder="laneTarget ? `搜尋${laneTarget.member.displayName}的${laneTarget.phaseLabel}地點` : undefined" @pick="previewPlace" />
+        <PlaceSearch ref="searchRef" :center="searchCenter" :placeholder="lodgingTarget ? '搜尋住宿：飯店、民宿名稱或地址' : laneTarget ? `搜尋${laneTarget.member.displayName}的${laneTarget.phaseLabel}地點` : undefined" @pick="previewPlace" />
+        <div v-if="lodgingTarget" class="flex items-center gap-2 rounded-xl bg-white card-shadow-hover text-xs px-3 py-2">
+          <span class="text-base leading-none">🏨</span>
+          <span class="flex-1 min-w-0 leading-4">{{ lodgingTarget.label }}：搜尋、點地圖上的飯店或長按地圖</span>
+          <button v-if="!lodgingTarget.booking" class="shrink-0 text-ink-3 hover:underline cursor-pointer" title="不設定位置，直接填寫訂房資料" @click="lodgingWithoutPlace">略過</button>
+          <button class="shrink-0 text-accent hover:underline cursor-pointer" @click="lodgingTarget = null">取消</button>
+        </div>
         <div v-if="laneTarget" class="flex items-center gap-2 rounded-xl bg-white card-shadow-hover text-xs px-3 py-2">
           <Avatar :user="laneTarget.member" :size="22" />
           <span class="flex-1 min-w-0 leading-4">正在加入 <b>{{ laneTarget.member.displayName }}</b> 的{{ laneTarget.phaseLabel }}地點：搜尋、點地圖上的店家或長按地圖</span>
@@ -428,20 +475,20 @@
       </div>
 
       <!-- 地點卡片（電腦：地圖左下） -->
-      <div v-if="!ui.isMobile && (preview || cardStop)" class="absolute z-20 left-3 bottom-8 w-[min(400px,calc(100%-80px))]">
+      <div v-if="!compact && (preview || cardStop)" class="absolute z-20 left-3 bottom-8 w-[min(400px,calc(100%-80px))]">
         <PlaceCard v-bind="cardProps" v-on="cardEvents" />
       </div>
     </div>
 
     <!-- 地點卡片（手機：蓋在抽屜上面） -->
     <Transition name="sheet-up">
-      <div v-if="ui.isMobile && (preview || cardStop)" class="absolute z-40 inset-x-0 bottom-0 px-2 pb-[max(8px,env(safe-area-inset-bottom))]">
+      <div v-if="compact && (preview || cardStop)" class="absolute z-40 inset-x-0 bottom-0 px-2 pb-[max(8px,env(safe-area-inset-bottom))]">
         <PlaceCard v-bind="cardProps" sheet-handle v-on="cardEvents" />
       </div>
     </Transition>
 
     <StopEditor v-model="editing" :days="days" :saving="saving" @save="saveStop" @delete="deleteStop" />
-    <BookingEditor v-model="bookingEditing" :saving="saving" @save="saveBooking" @delete="deleteBooking" />
+    <BookingEditor v-model="bookingEditing" :saving="saving" @save="saveBooking" @delete="deleteBooking" @locate="(b) => { bookingEditing = null; startLodging(null, b); }" />
     <TripFormDialog v-model="settingsOpen" :trip="trip" @saved="onTripSaved" />
     <BackupPickerDialog
       :target="backupTarget"
@@ -502,13 +549,14 @@ import SegmentCard from '@/components/trip/SegmentCard.vue';
 import DayLanes from '@/components/trip/DayLanes.vue';
 import BackupPanel from '@/components/trip/BackupPanel.vue';
 import BookingsPanel from '@/components/trip/BookingsPanel.vue';
+import LodgingPanel from '@/components/trip/LodgingPanel.vue';
 import BookingEditor from '@/components/trip/BookingEditor.vue';
 import ChecklistPanel from '@/components/trip/ChecklistPanel.vue';
 import BackupPickerDialog from '@/components/trip/BackupPickerDialog.vue';
 import AutoScheduleDialog from '@/components/trip/AutoScheduleDialog.vue';
 import OptimizeOrderDialog from '@/components/trip/OptimizeOrderDialog.vue';
 import api, { writes } from '@/api';
-import { sortOrderAt, diffDays } from '@/utils/planner';
+import { sortOrderAt, diffDays, planColor } from '@/utils/planner';
 import {
   tripDays, fmtTripRange, setCustomCategories, distanceKm, fmtDistance, fmtCost, byStopOrder,
   sortOrderForTime, stopTotal, isBackup, isPlanned, isShared, tripMoney, toTripMoney, reversePlace,
@@ -519,7 +567,9 @@ import {
   fetchWeather, weatherKey, weatherInfo, weatherRange, hourlyAt, fmtTemp, offsetText, todayInTaiwan, FORECAST_DAYS,
 } from '@/utils/weather';
 import { loadRates } from '@/utils/currency';
-import { bookingKind, bookingsOnDay, fmtBookingTime } from '@/utils/tripPrep';
+import {
+  bookingKind, bookingsOnDay, fmtBookingTime, isLodging, lodgingOn, lodgingAround, lodgingPlan, lodgingNights,
+} from '@/utils/tripPrep';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
 import { usePlansStore } from '@/stores/plans';
@@ -531,6 +581,9 @@ const ui = useUiStore();
 const plans = usePlansStore();
 
 const tripId = Number(route.params.id);
+// 版面：手機，或內容區太窄（平板加上左側選單）時，用「地圖 + 底部抽屜」
+const rootWidth = ref(window.innerWidth);
+const compact = computed(() => ui.isMobile || rootWidth.value < 720);
 const trip = ref(null);
 const members = ref([]);
 const stops = ref([]);
@@ -556,16 +609,22 @@ const backupFilter = ref('all');
 const days = computed(() => tripDays(trip.value));
 const allBackups = computed(() => stops.value.filter(isBackup).sort((a, b) => (a.date || '').localeCompare(b.date || '') || byStopOrder(a, b)));
 const undatedBackups = computed(() => allBackups.value.filter((s) => !s.date));
+const otherBookings = computed(() => bookings.value.filter((b) => !isLodging(b))); // 住宿以外的預訂
 const tabs = computed(() => [
-  { key: 'plan', label: '行程' },
-  { key: 'backup', label: '🔖 備選', badge: allBackups.value.length || '' },
-  { key: 'bookings', label: '🎫 預訂', badge: bookings.value.length || '' },
-  { key: 'prep', label: '✅ 準備', badge: checklist.value.length ? `${checklist.value.filter((x) => x.done).length}/${checklist.value.length}` : '' },
+  { key: 'plan', label: '行程', emoji: '🗓️' },
+  {
+    key: 'lodging', label: '住宿', emoji: '🏨', badge: lodgingStats.value.missing || '', warn: !!lodgingStats.value.missing,
+  },
+  { key: 'backup', label: '備選', emoji: '🔖', badge: allBackups.value.length || '' },
+  { key: 'bookings', label: '預訂', emoji: '🎫', badge: otherBookings.value.length || '' },
+  {
+    key: 'prep', label: '準備', emoji: '✅', badge: checklist.value.length ? checklist.value.length - checklist.value.filter((x) => x.done).length || '' : '',
+  },
 ]);
 function setTab(key) {
   tab.value = key;
   if (key === 'backup' && selectedDate.value) backupFilter.value = selectedDate.value;
-  if (ui.isMobile && sheetSnap.value === 0) sheetSnap.value = 1;
+  if (compact && sheetSnap.value === 0) sheetSnap.value = 1;
   scrollEl.value?.scrollTo({ top: 0 });
 }
 function selectDate(date) {
@@ -579,6 +638,8 @@ const mapDate = computed(() => {
 });
 
 const collapsedBackups = reactive({});
+const tripColor = computed(() => planColor(trip.value?.color));
+const plannedCount = computed(() => stops.value.filter(isPlanned).length);
 const dayTitle = (date) => days.value.find((d) => d.date === date)?.title || date;
 const bookingCost = computed(() => bookings.value.reduce((sum, b) => sum + toTripMoney(b.cost, b.currency), 0));
 const totalCost = computed(() => stops.value.filter(isPlanned).reduce((sum, s) => sum + stopTotal(s), 0) + bookingCost.value); // 備選不計入
@@ -605,7 +666,7 @@ const sheetHeight = computed(() => sheetDrag.value ?? snaps.value[sheetSnap.valu
 let rootObserver = null;
 
 function onGripDown(e) {
-  if (!ui.isMobile || e.button > 0) return;
+  if (!compact || e.button > 0) return;
   if (e.target.closest('button, a, input, select, textarea')) return; // 標頭上的按鈕照常點
   const y0 = e.clientY;
   const h0 = sheetHeight.value;
@@ -646,11 +707,11 @@ function onGripDown(e) {
 }
 
 // 地圖被蓋住的範圍：讓「顯示全部」與聚焦時避開搜尋列和抽屜
-const mapInsets = computed(() => (ui.isMobile
-  ? { top: laneTarget.value ? 116 : 64, bottom: Math.min(sheetHeight.value, snaps.value[1]), left: 0 }
-  : { top: laneTarget.value ? 110 : 60, bottom: 0, left: 0 }));
+const mapInsets = computed(() => (compact
+  ? { top: laneTarget.value || lodgingTarget.value ? 116 : 64, bottom: Math.min(sheetHeight.value, snaps.value[1]), left: 0 }
+  : { top: laneTarget.value || lodgingTarget.value ? 110 : 60, bottom: 0, left: 0 }));
 // 地點卡片蓋住的高度（電腦在地圖左下、手機比抽屜高一些）：聚焦時往上避開
-const cardPad = computed(() => (preview.value || cardStopId.value ? (ui.isMobile ? 90 : 220) : 0));
+const cardPad = computed(() => (preview.value || cardStopId.value ? (compact ? 90 : 220) : 0));
 
 /* ---- 分頭路線（各自出發 / 各自回程） ---- */
 const laneRoutes = ref({}); // { [lane.key]: { lines, legs, sig } }
@@ -675,7 +736,7 @@ function lanesFor(date, phase, shared) {
   });
 }
 
-const groups = computed(() => days.value.map((d) => {
+const groups = computed(() => days.value.map((d, index) => {
   const dayStops = stops.value.filter((s) => s.date === d.date && isShared(s)).sort(byStopOrder);
   // 路線是依哪個順序算的；順序剛改、還沒重算完時先不用舊的路段
   const saved = routes.value[d.date];
@@ -684,12 +745,14 @@ const groups = computed(() => days.value.map((d) => {
   return {
     key: d.date,
     date: d.date,
+    index,
     title: d.title,
     subtitle: d.subtitle,
     color: d.color,
     stops: dayStops,
     backups: stops.value.filter((s) => s.date === d.date && s.isBackup).sort(byStopOrder),
-    bookings: bookingsOnDay(bookings.value, d.date),
+    bookings: bookingsOnDay(otherBookings.value, d.date), // 住宿另外以「從哪出發 / 晚上住哪」顯示
+    lodging: lodgingAround(bookings.value, d.date, days.value[index - 1]?.date),
     departLanes: lanesFor(d.date, 'depart', dayStops),
     returnLanes: lanesFor(d.date, 'return', dayStops),
     cost: dayStops.reduce((sum, s) => sum + stopTotal(s), 0),
@@ -775,9 +838,13 @@ onBeforeUnmount(() => {
 watch(rootEl, (el) => {
   rootObserver?.disconnect();
   if (!el) return;
-  rootObserver = new ResizeObserver(() => { rootHeight.value = el.clientHeight; });
+  rootObserver = new ResizeObserver(() => {
+    rootHeight.value = el.clientHeight;
+    rootWidth.value = el.clientWidth;
+  });
   rootObserver.observe(el);
   rootHeight.value = el.clientHeight;
+  rootWidth.value = el.clientWidth;
 });
 
 const upsertStop = (s) => {
@@ -800,14 +867,14 @@ function searchCenter() {
   return located.length ? { ...centerOf(located), zoom: 12 } : null;
 }
 function focusSearch() {
-  if (ui.isMobile) sheetSnap.value = 0;
+  if (compact) sheetSnap.value = 0;
   searchRef.value?.focus();
 }
 
 function previewPlace(place) {
   cardStopId.value = null;
   preview.value = place;
-  if (ui.isMobile) sheetSnap.value = 0;
+  if (compact) sheetSnap.value = 0;
 }
 
 async function onMapPlace(p) {
@@ -832,7 +899,7 @@ function openStopCard(s) {
   preview.value = null;
   cardStopId.value = s.id;
   focusStop(s);
-  if (ui.isMobile) sheetSnap.value = 0;
+  if (compact) sheetSnap.value = 0;
 }
 function closeCard() {
   preview.value = null;
@@ -860,6 +927,7 @@ const cardProps = computed(() => ({
   stops: stops.value,
   defaultDate: selectedDate.value || days.value[0]?.date || null,
   lane: laneTarget.value,
+  lodging: lodgingTarget.value,
   label: cardLabel.value,
   color: cardColor.value,
   saving: saving.value,
@@ -876,6 +944,7 @@ const cardEvents = {
   backup: (s) => moveToBackup(s),
   replace: (s) => { backupTarget.value = s; },
   delete: (s) => deleteStop(s),
+  lodging: () => placeAsLodging(),
 };
 
 // 從卡片直接加入（不用開編輯視窗）
@@ -1098,6 +1167,7 @@ function openLanes(date, phase) {
   laneOpen[`${date}|${phase}`] = true;
 }
 function startLaneStop(date, phase, memberId) {
+  lodgingTarget.value = null;
   laneTarget.value = {
     date, phase, member: memberOf(memberId), phaseLabel: LANE_PHASES.find((p) => p.key === phase).label,
   };
@@ -1378,6 +1448,106 @@ async function deleteBooking(b) {
   }
 }
 
+/* ---- 住宿 ---- */
+const lodgingTarget = ref(null); // 正在設定住宿位置：{ date, booking, label, action }
+const lodgingFocusId = ref(null);
+const lodgingStats = computed(() => {
+  const plan = lodgingPlan(bookings.value.filter(isLodging), days.value);
+  const total = plan.reduce((n, seg) => n + seg.nights.length, 0);
+  const covered = plan.reduce((n, seg) => n + (seg.booking ? seg.nights.length : 0), 0);
+  return { total, covered, missing: total - covered };
+});
+const fmtNight = (date) => `${dayTitle(date)}晚上（${fmtBookingTime(date)}）`;
+// 地圖上的住宿：看某一天時只顯示前一晚與當晚的住宿
+const mapLodgings = computed(() => {
+  let list = bookings.value.filter((b) => isLodging(b) && b.lat != null && b.lng != null);
+  const date = mapDate.value;
+  if (date && date !== 'unscheduled') {
+    const i = days.value.findIndex((d) => d.date === date);
+    const ids = [lodgingOn(bookings.value, date), lodgingOn(bookings.value, days.value[i - 1]?.date || '')].filter(Boolean).map((b) => b.id);
+    list = list.filter((b) => ids.includes(b.id));
+  }
+  return list.map((b) => ({
+    id: b.id, title: b.title, lat: b.lat, lng: b.lng, sub: `住 ${lodgingNights(b)} 晚${b.startAt ? `・${fmtBookingTime(b.startAt.slice(0, 10))}入住` : ''}`,
+  }));
+});
+
+// 開始設定住宿：新增（某一晚）或幫現有的住宿設定位置
+function startLodging(date, booking = null) {
+  laneTarget.value = null;
+  closeCard();
+  const night = date || lodgingGap() || days.value[0]?.date;
+  lodgingTarget.value = booking
+    ? { booking, label: `設定「${booking.title}」的位置`, action: '設為這間住宿的位置' }
+    : { date: night, label: `安排${fmtNight(night)}的住宿`, action: '設為住宿，填寫訂房資料' };
+  focusSearch();
+}
+const lodgingGap = () => lodgingPlan(bookings.value.filter(isLodging), days.value).find((seg) => !seg.booking)?.nights[0].date || null;
+const nextDate = (date) => {
+  const i = days.value.findIndex((d) => d.date === date);
+  return days.value[i + 1]?.date || date;
+};
+
+// 不設定位置，直接填訂房資料
+function lodgingWithoutPlace() {
+  const date = lodgingTarget.value?.date;
+  lodgingTarget.value = null;
+  bookingEditing.value = { kind: 'hotel', startDate: date || '', endDate: date ? nextDate(date) : '' };
+}
+
+// 地點卡片「設為住宿」：有指定住宿就更新位置，否則開新增住宿（帶入名稱、地址、座標）
+async function placeAsLodging() {
+  const place = preview.value;
+  if (!place) return;
+  const target = lodgingTarget.value;
+  if (target?.booking) {
+    saving.value = true;
+    try {
+      const b = target.booking;
+      const row = await api.put(`/trips/${tripId}/bookings/${b.id}`, {
+        lat: place.lat, lng: place.lng, ...(b.fromPlace ? {} : { fromPlace: place.address || null }),
+      });
+      const i = bookings.value.findIndex((x) => x.id === row.id);
+      if (i >= 0) bookings.value[i] = row;
+      lodgingTarget.value = null;
+      closeCard();
+      ui.toast(`已設定「${row.title}」的位置`, 'success');
+    } catch (e) {
+      ui.error(e);
+    } finally {
+      saving.value = false;
+    }
+    return;
+  }
+  const date = target?.date || lodgingGap() || days.value[0]?.date || '';
+  lodgingTarget.value = null;
+  closeCard();
+  bookingEditing.value = {
+    kind: 'hotel',
+    title: place.title === '地圖上的位置' ? '' : place.title,
+    fromPlace: place.address && !/查詢地址中/.test(place.address) ? place.address : '',
+    lat: place.lat,
+    lng: place.lng,
+    startDate: date,
+    endDate: date ? nextDate(date) : '',
+  };
+}
+
+function focusLodging(b) {
+  lodgingFocusId.value = b.id;
+  if (b.lat == null) {
+    if (tab.value !== 'lodging') setTab('lodging');
+    return;
+  }
+  if (compact.value && sheetSnap.value === 2) sheetSnap.value = 1;
+  nextTick(() => mapRef.value?.focusPoint(b.lat, b.lng));
+}
+function onMapLodging(id) {
+  closeCard();
+  setTab('lodging');
+  lodgingFocusId.value = id;
+}
+
 /* ---- 出發前準備 ---- */
 async function addChecklist(items, templateLabel) {
   if (!items.length) {
@@ -1490,3 +1660,74 @@ async function removeTrip() {
 load();
 </script>
 
+
+<style scoped>
+/* 摘要磚 */
+.trip-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  padding: 7px 10px 9px;
+  border-radius: 12px;
+  border: 1px solid var(--color-line);
+  background: #fafafa;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.trip-tile:hover {
+  background: #fff;
+  border-color: var(--color-line-2);
+}
+.trip-tile-label {
+  font-size: 11px;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.trip-tile-value {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.trip-tile-value small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-ink-3);
+}
+/* 從住宿出發 / 晚上住哪 */
+.lodging-row {
+  width: 100%;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 4px;
+  border-radius: 12px;
+  background: #f7f4fb;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.lodging-row:hover {
+  background: #efe9f7;
+}
+.lodging-row-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+</style>

@@ -67,8 +67,9 @@ const props = defineProps({
   preview: { type: Object, default: null }, // 正在查看、還沒加入的地點 { title, lat, lng }
   insets: { type: Object, default: () => ({ top: 0, bottom: 0, left: 0 }) }, // 被其他介面蓋住的範圍（手機底部抽屜、搜尋列）
   cardPad: { type: Number, default: 0 }, // 地點卡片蓋住的高度：只影響聚焦位置，不移動地圖按鈕
+  lodgings: { type: Array, default: () => [] }, // 住宿（有座標的）：{ id, title, lat, lng, sub }
 });
-const emit = defineEmits(['select', 'move', 'place', 'blank']);
+const emit = defineEmits(['select', 'move', 'place', 'blank', 'lodging']);
 
 const ui = useUiStore();
 const mapEl = ref(null);
@@ -124,7 +125,7 @@ let myLocation = null;
 let previewMarker = null;
 let autoFit = true; // 剛載入、版面還在調整時自動對準；使用者動過地圖或 1.5 秒後就停止
 const markers = new Map(); // stop.id → maplibregl.Marker
-let extraMarkers = []; // 路段標籤
+let extraMarkers = []; // 路段標籤、住宿
 const canDrag = window.matchMedia?.('(pointer: fine)').matches; // 手機不開放拖曳圖標，避免移動地圖時不小心拉走
 
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -293,6 +294,33 @@ function render() {
     g.stops.forEach((s, i) => addPin(s, String(i + 1), g.color, { sub: g.label }));
     g.route?.legs?.forEach((leg, i) => addLegChip(g.stops[i], g.stops[i + 1], leg, g.color));
   }
+  props.lodgings.forEach(addLodgingPin);
+}
+
+/* ---------- 住宿：紫色房子圖標，不跟著路線編號 ---------- */
+function addLodgingPin(h) {
+  const el = document.createElement('div');
+  el.className = 'trip-lodging-pin';
+  el.innerHTML = `<span class="trip-lodging-icon">🏨</span><span class="trip-lodging-name">${escapeHtml(h.title)}</span>`;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    emit('lodging', h.id);
+  });
+  el.addEventListener('mouseenter', () => {
+    hoverPopup.setLngLat([h.lng, h.lat])
+      .setHTML(`<b>🏨 ${escapeHtml(h.title)}</b><br><span style="color:#616161">${escapeHtml(h.sub || '住宿')}</span>`)
+      .addTo(map);
+  });
+  el.addEventListener('mouseleave', () => hoverPopup.remove());
+  extraMarkers.push(new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -2] }).setLngLat([h.lng, h.lat]).addTo(map));
+}
+
+/** 把地圖移到某個住宿 */
+function focusPoint(lat, lng) {
+  if (!map) return;
+  map.easeTo({
+    center: [lng, lat], zoom: Math.max(map.getZoom(), 14), duration: 600, padding: cameraPadding(),
+  });
 }
 
 /* ---------- 正在查看的地點（搜尋結果、點地圖上的店家） ---------- */
@@ -326,6 +354,7 @@ function fit(animate = true) {
   const planned = [
     ...groups.filter((g) => !g.backup).flatMap((g) => g.stops),
     ...props.lanes.flatMap((l) => l.stops),
+    ...props.lodgings,
   ];
   const pts = (planned.length ? planned : groups.flatMap((g) => g.stops)).map((s) => [s.lng, s.lat]);
   const duration = animate ? 700 : 0;
@@ -491,6 +520,7 @@ watch(() => props.stops, render, { deep: true });
 watch(() => props.routes, render);
 watch(() => props.lanes, render);
 watch(() => props.days, render);
+watch(() => props.lodgings, render, { deep: true });
 watch(customCategories, render, { deep: true }); // 自訂圖標改了，地圖圖標跟著換
 watch(() => props.selectedDate, () => {
   render();
@@ -510,7 +540,7 @@ watch(() => props.focusStopId, (id) => {
   });
 });
 
-defineExpose({ fit, getCenter });
+defineExpose({ fit, getCenter, focusPoint });
 </script>
 
 <style scoped>
@@ -556,6 +586,58 @@ defineExpose({ fit, getCenter });
 }
 :deep(.trip-pin-wrap:hover) {
   z-index: 5;
+}
+:deep(.trip-lodging-pin) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px 0 4px;
+  border-radius: 10px;
+  background: #6b4fa0;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 0 0 2px #fff;
+  cursor: pointer;
+  /* 不要設定 position：MapLibre 用 absolute 定位圖標 */
+}
+:deep(.trip-lodging-pin::after) {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-bottom: 0;
+  border-top-color: #6b4fa0;
+}
+:deep(.trip-lodging-pin:hover) {
+  z-index: 5;
+  background: #5a3f8c;
+}
+:deep(.trip-lodging-icon) {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+:deep(.trip-lodging-name) {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 縮小地圖時只留圖示，避免名稱擠在一起 */
+.trip-map-far :deep(.trip-lodging-name) {
+  display: none;
+}
+.trip-map-far :deep(.trip-lodging-pin) {
+  padding-right: 4px;
 }
 :deep(.trip-preview-pin) {
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
