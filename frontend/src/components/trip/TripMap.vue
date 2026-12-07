@@ -461,12 +461,16 @@ onMounted(() => {
     setTimeout(() => { autoFit = false; }, 1500);
   });
   map.on('movestart', (e) => { if (e.originalEvent) autoFit = false; });
-  // 地圖來源標示預設收合成 ⓘ，點了才展開（MapLibre 第一次顯示時會自動展開）
-  map.once('idle', () => {
+  // 地圖來源標示預設收合成 ⓘ，點了才展開（MapLibre 第一次顯示、換底圖時會自動展開，手機上會蓋住地圖）
+  const collapseAttrib = () => {
     const attrib = map?.getContainer().querySelector('.maplibregl-ctrl-attrib');
     attrib?.removeAttribute('open');
     attrib?.classList.remove('maplibregl-compact-show');
-  });
+  };
+  map.once('load', collapseAttrib);
+  map.once('idle', collapseAttrib);
+  map.on('style.load', () => setTimeout(collapseAttrib, 300));
+  setTimeout(collapseAttrib, 2000); // 圖磚很慢時也不要一直展開
   map.on('move', () => {
     zoom.value = map.getZoom();
     bearing.value = Math.round(map.getBearing());

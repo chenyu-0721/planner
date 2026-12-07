@@ -1,23 +1,19 @@
 <template>
-  <div class="no-drag flex items-stretch gap-2 py-1.5" :class="indent ? 'pl-[21px]' : ''">
-    <span class="w-px shrink-0" :class="dashed ? 'border-l border-dashed' : ''" :style="dashed ? { borderColor: color } : { background: color }"></span>
-    <Popover close-on-click block class="min-w-0 flex-1">
+  <!-- 兩個地點之間：細線 + 一行小膠囊（點了換交通方式），不要跟地點卡片一樣大 -->
+  <div class="no-drag flex items-stretch gap-2.5 py-1" :class="indent ? 'pl-[20px]' : ''">
+    <span class="w-0.5 shrink-0 rounded-full my-0.5" :class="dashed ? 'border-l-2 border-dashed !w-0' : ''" :style="dashed ? { borderColor: color } : { background: color, opacity: 0.45 }"></span>
+    <Popover close-on-click class="min-w-0">
       <template #trigger>
         <button
           type="button"
-          class="flex w-full items-center gap-2 rounded-md border bg-white px-2 py-1.5 text-left cursor-pointer hover:border-accent"
-          :class="seg.custom ? 'border-accent' : 'border-line'"
-          title="變更這一段的交通方式"
+          class="inline-flex max-w-full items-center gap-1.5 h-7 my-0.5 rounded-full border px-2.5 text-xs cursor-pointer transition-colors"
+          :class="seg.custom ? 'border-accent bg-accent-light text-accent' : 'border-line bg-white text-ink-2 hover:border-line-2 hover:bg-hover'"
+          :title="seg.custom ? '這一段的交通方式（點了可以改）' : `跟隨預設交通方式（${defaultLabel}），點了可以改這一段`"
         >
-          <span class="text-base leading-none shrink-0">{{ seg.info.emoji }}</span>
-          <span class="min-w-0 flex-1">
-            <span class="flex items-center gap-1.5">
-              <span class="text-xs font-semibold text-ink">{{ seg.info.label }}</span>
-              <span v-if="!seg.custom" class="text-[10px] text-ink-4">預設</span>
-            </span>
-            <span class="block truncate text-[11px]" :class="seg.failed ? 'text-[#c50f1f]' : 'text-ink-3'">{{ seg.detail }}</span>
-          </span>
-          <Icon name="chevron-down" :size="14" class="shrink-0 text-ink-3" />
+          <span class="text-sm leading-none shrink-0">{{ seg.info.emoji }}</span>
+          <span class="font-semibold shrink-0">{{ seg.info.label }}</span>
+          <span v-if="seg.detail" class="truncate" :class="seg.failed ? 'text-[#c50f1f]' : 'opacity-75'">・{{ seg.detail }}</span>
+          <Icon name="chevron-down" :size="12" class="shrink-0 opacity-60" />
         </button>
       </template>
       <div class="w-64 max-h-[70vh] overflow-y-auto thin-scroll">

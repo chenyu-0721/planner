@@ -10,12 +10,24 @@
       </div>
     </div>
 
-    <form class="flex gap-1.5" @submit.prevent="add">
-      <select v-model="section" class="input select !w-[118px] shrink-0">
-        <option v-for="s in CHECKLIST_SECTIONS" :key="s.key" :value="s.key">{{ s.emoji }} {{ s.label }}</option>
-      </select>
-      <input v-model="title" class="input flex-1 min-w-0" maxlength="100" placeholder="新增要準備的事情" />
-      <button class="btn btn-primary !px-3 shrink-0" :disabled="!title.trim()">新增</button>
+    <!-- 新增：上面輸入、下面選分類（用小膠囊，手機上不會被截掉） -->
+    <form class="rounded-xl bg-white border border-line p-2 space-y-2" @submit.prevent="add">
+      <div class="flex gap-1.5">
+        <input v-model="title" class="input flex-1 min-w-0" maxlength="100" placeholder="新增要準備的事情" />
+        <button class="btn btn-primary !px-3 shrink-0" :disabled="!title.trim()">新增</button>
+      </div>
+      <div class="flex gap-1 overflow-x-auto no-scrollbar">
+        <button
+          v-for="s in CHECKLIST_SECTIONS"
+          :key="s.key"
+          type="button"
+          class="shrink-0 inline-flex items-center gap-1 h-7 px-2.5 rounded-full border text-xs cursor-pointer whitespace-nowrap transition-colors"
+          :class="section === s.key ? 'border-accent bg-accent-light text-accent font-semibold' : 'border-line text-ink-2 hover:bg-hover'"
+          @click="section = s.key"
+        >
+          <span>{{ s.emoji }}</span>{{ s.label }}
+        </button>
+      </div>
     </form>
 
     <div class="flex flex-wrap items-center gap-1.5">

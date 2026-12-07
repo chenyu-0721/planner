@@ -49,26 +49,36 @@
 
       <div class="flex items-center gap-2 px-4 pb-4 pt-1">
         <button class="btn btn-primary !h-10 !rounded-full flex-1 min-w-0" :disabled="saving" @click="add(false)">
-          <Icon name="plus" :size="16" />
+          <Icon name="plus" :size="16" class="shrink-0" />
           <span class="truncate">{{ lane ? '加入路線' : `加入${dayTitle(target)}` }}</span>
         </button>
-        <Popover v-if="!lane" close-on-click placement="bottom-end">
-          <template #trigger>
-            <button class="btn btn-default !h-10 !rounded-full" :disabled="saving" title="先放著，之後再決定要不要去">🔖 備選</button>
-          </template>
-          <button class="menu-item" @click="add(true, null)">🔖 備選清單（還沒決定哪天）</button>
-          <button v-if="target" class="menu-item" @click="add(true, target)">🔖 {{ dayTitle(target) }}的備選</button>
-        </Popover>
-        <button class="icon-btn !size-10 !rounded-full border border-line-2 shrink-0" title="填寫時間、花費等詳細資料" @click="$emit('detail', { date: target, category })">
-          <Icon name="pencil" :size="16" />
-        </button>
-        <!-- 看起來是飯店、民宿：可以直接設為住宿 -->
+        <!-- Popover 外層會被擠壓，包一層 shrink-0 -->
+        <div v-if="!lane" class="shrink-0">
+          <Popover close-on-click placement="bottom-end">
+            <template #trigger>
+              <button class="btn btn-default !h-10 !rounded-full !px-3" :disabled="saving" title="先放著，之後再決定要不要去">🔖 備選</button>
+            </template>
+            <button class="menu-item" @click="add(true, null)">🔖 備選清單（還沒決定哪天）</button>
+            <button v-if="target" class="menu-item" @click="add(true, target)">🔖 {{ dayTitle(target) }}的備選</button>
+          </Popover>
+        </div>
+        <!-- 看起來是飯店、民宿：直接設為住宿；其他地點：填寫詳細資料 -->
         <button v-if="!lane && category === 'hotel'" class="icon-btn !size-10 !rounded-full border border-[#cbbfe0] bg-[#f7f4fb] shrink-0" title="設為住宿（顯示在「住宿」分頁與地圖上）" @click="$emit('lodging')">
           <span class="text-base leading-none">🏨</span>
         </button>
-        <a :href="googlePlaceUrl(place)" target="_blank" rel="noopener" class="icon-btn !size-10 !rounded-full border border-line-2 shrink-0" title="在 Google 地圖查看（評論、營業時間）">
-          <Icon name="external" :size="16" />
-        </a>
+        <button v-else class="icon-btn !size-10 !rounded-full border border-line-2 shrink-0" title="填寫時間、花費等詳細資料" @click="$emit('detail', { date: target, category })">
+          <Icon name="pencil" :size="16" />
+        </button>
+        <div class="shrink-0">
+          <Popover close-on-click placement="bottom-end">
+            <template #trigger>
+              <button class="icon-btn !size-10 !rounded-full border border-line-2" title="更多"><Icon name="more" :size="16" /></button>
+            </template>
+            <button v-if="!lane && category === 'hotel'" class="menu-item" @click="$emit('detail', { date: target, category })"><Icon name="pencil" />填寫時間、花費再加入</button>
+            <button v-if="!lane && category !== 'hotel'" class="menu-item" @click="$emit('lodging')"><span class="w-4 text-center">🏨</span>設為住宿</button>
+            <a :href="googlePlaceUrl(place)" target="_blank" rel="noopener" class="menu-item"><Icon name="external" />在 Google 地圖看評論、營業時間</a>
+          </Popover>
+        </div>
       </div>
       </template>
     </template>
@@ -92,23 +102,34 @@
         </div>
         <button class="icon-btn !size-8 shrink-0 -mr-1" title="關閉" @click="$emit('close')"><Icon name="x" :size="16" /></button>
       </div>
-      <div class="flex items-center gap-2 px-4 pb-4 pt-1 overflow-x-auto no-scrollbar">
-        <button class="btn btn-primary !h-9 !rounded-full shrink-0" @click="$emit('edit', stop)"><Icon name="pencil" :size="15" />編輯</button>
-        <Popover v-if="backup" close-on-click>
+      <div class="grid gap-1 px-3 pb-3 pt-1" :class="backup ? 'grid-cols-5' : 'grid-cols-4'">
+        <button class="card-act" @click="$emit('edit', stop)">
+          <span class="card-act-icon !bg-accent !text-white !border-accent"><Icon name="pencil" :size="17" /></span>編輯
+        </button>
+        <Popover v-if="backup" block close-on-click>
           <template #trigger>
-            <button class="btn btn-default !h-9 !rounded-full shrink-0"><Icon name="calendar" :size="15" />排入行程</button>
+            <button class="card-act w-full">
+              <span class="card-act-icon"><Icon name="calendar" :size="17" /></span>排入
+            </button>
           </template>
+          <div class="px-3 pt-1 pb-0.5 text-[11px] text-ink-4">排入哪一天</div>
           <div class="max-h-72 overflow-y-auto thin-scroll">
             <button v-for="d in days" :key="d.date" class="menu-item" @click="$emit('schedule', stop, d.date)">
               <span class="size-2 rounded-full" :style="{ background: d.color }"></span>{{ d.title }}（{{ d.subtitle }}）
             </button>
           </div>
         </Popover>
-        <a :href="googlePlaceUrl(stop)" target="_blank" rel="noopener" class="btn btn-default !h-9 !rounded-full shrink-0"><Icon name="external" :size="14" />Google 地圖</a>
-        <a :href="navUrl" target="_blank" rel="noopener" class="btn btn-default !h-9 !rounded-full shrink-0" title="從目前位置導航到這裡">🧭 導航</a>
-        <Popover close-on-click placement="bottom-end">
+        <a :href="navUrl" target="_blank" rel="noopener" class="card-act" title="從目前位置導航到這裡">
+          <span class="card-act-icon"><Icon name="route" :size="17" /></span>導航
+        </a>
+        <a :href="googlePlaceUrl(stop)" target="_blank" rel="noopener" class="card-act" title="在 Google 地圖看評論、營業時間">
+          <span class="card-act-icon"><Icon name="external" :size="16" /></span>地圖
+        </a>
+        <Popover block close-on-click placement="bottom-end">
           <template #trigger>
-            <button class="icon-btn !size-9 !rounded-full border border-line-2 shrink-0" title="更多"><Icon name="more" :size="16" /></button>
+            <button class="card-act w-full">
+              <span class="card-act-icon"><Icon name="more" :size="17" /></span>更多
+            </button>
           </template>
           <template v-if="!backup && !stop.memberId">
             <button class="menu-item" @click="$emit('replace', stop)"><Icon name="move" />沒開？換成備選…</button>
@@ -194,3 +215,33 @@ function add(asBackup, date = target.value) {
   });
 }
 </script>
+
+<style scoped>
+/* 卡片底部的圖示按鈕：圖示在上、文字在下，平均分配寬度 */
+.card-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 0;
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--color-ink-2);
+  cursor: pointer;
+  min-width: 0;
+}
+.card-act:hover {
+  background: var(--color-hover);
+}
+.card-act-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line-2);
+  background: #fff;
+  color: var(--color-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+</style>

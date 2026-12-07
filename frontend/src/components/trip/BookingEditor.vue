@@ -38,19 +38,19 @@
         <button v-if="form.lat != null" type="button" class="shrink-0 hover:underline cursor-pointer" @click="form.lat = null; form.lng = null">清除</button>
       </div>
 
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="min-w-0">
           <label class="field-label">{{ kind.start }}（當地時間）</label>
           <div class="flex gap-1.5">
-            <DateInput v-model="form.startDate" class="flex-1" :placeholder="kind.start" />
-            <input v-model="form.startTime" type="time" class="input !w-[92px] shrink-0" :disabled="!form.startDate" />
+            <DateInput v-model="form.startDate" class="flex-1 min-w-0" :placeholder="kind.start" />
+            <input v-model="form.startTime" type="time" class="input !w-[124px] shrink-0" :disabled="!form.startDate" />
           </div>
         </div>
         <div class="min-w-0">
           <label class="field-label">{{ kind.end }}（當地時間）</label>
           <div class="flex gap-1.5">
-            <DateInput v-model="form.endDate" class="flex-1" :placeholder="kind.end" :min="form.startDate" />
-            <input v-model="form.endTime" type="time" class="input !w-[92px] shrink-0" :disabled="!form.endDate" />
+            <DateInput v-model="form.endDate" class="flex-1 min-w-0" :placeholder="kind.end" :min="form.startDate" />
+            <input v-model="form.endTime" type="time" class="input !w-[124px] shrink-0" :disabled="!form.endDate" />
           </div>
         </div>
       </div>

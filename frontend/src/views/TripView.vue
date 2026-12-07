@@ -86,8 +86,8 @@
         </Popover>
       </header>
 
-      <!-- 摘要：點了到對應的分頁 / 預算 -->
-      <div class="shrink-0 grid grid-cols-3 gap-1.5 px-4 pb-2.5" @pointerdown.stop>
+      <!-- 摘要：點了到對應的分頁 / 預算（手機抽屜只拉到一半時先收起來，讓出空間給行程） -->
+      <div v-if="!compact || sheetSnap === 2" class="shrink-0 grid grid-cols-3 gap-1.5 px-4 pb-2.5" @pointerdown.stop>
         <button type="button" class="trip-tile" title="行程地點" @click="setTab('plan')">
           <span class="trip-tile-label">📍 地點</span>
           <span class="trip-tile-value">{{ plannedCount }}<small> 個・{{ days.length }} 天</small></span>
@@ -148,7 +148,7 @@
                   <span class="w-4"><Icon v-if="trip.travelMode === m.key" name="check" :size="14" class="text-accent" /></span>{{ m.emoji }} {{ m.label }}
                 </button>
               </Popover>
-              <span class="truncate text-ink-4">點兩地中間的卡片可改單一路段</span>
+              <span class="truncate text-ink-4">點兩地中間的交通可以單獨改</span>
             </div>
 
             <div v-if="!stops.length" class="rounded-xl border border-dashed border-line-2 bg-white px-4 py-6 text-center">
@@ -460,7 +460,7 @@
 
       <!-- 搜尋列 -->
       <div class="absolute z-20 top-3 left-3 right-3 md:right-auto md:w-[min(400px,calc(100%-180px))] space-y-2">
-        <PlaceSearch ref="searchRef" :center="searchCenter" :placeholder="lodgingTarget ? '搜尋住宿：飯店、民宿名稱或地址' : laneTarget ? `搜尋${laneTarget.member.displayName}的${laneTarget.phaseLabel}地點` : undefined" @pick="previewPlace" />
+        <PlaceSearch ref="searchRef" :center="searchCenter" :placeholder="lodgingTarget ? '搜尋住宿：飯店、民宿名稱或地址' : laneTarget ? `搜尋${laneTarget.member.displayName}的${laneTarget.phaseLabel}地點` : undefined" @pick="onSearchPick" />
         <div v-if="lodgingTarget" class="flex items-center gap-2 rounded-xl bg-white card-shadow-hover text-xs px-3 py-2">
           <span class="text-base leading-none">🏨</span>
           <span class="flex-1 min-w-0 leading-4">{{ lodgingTarget.label }}：搜尋、點地圖上的飯店或長按地圖</span>
@@ -894,6 +894,13 @@ async function onMapPlace(p) {
   const found = await reversePlace(p.lat, p.lng);
   if (my === reverseSeq && preview.value) preview.value = { ...found, lat: p.lat, lng: p.lng };
 }
+
+// 搜尋結果：貼 Google 地圖連結時沒有地址（清單上只顯示「Google 地圖連結」），改成背景查地址
+function onSearchPick(p) {
+  if (p.address === LINK_ADDRESS) onMapPlace({ ...p, address: '' });
+  else previewPlace(p);
+}
+const LINK_ADDRESS = 'Google 地圖連結';
 
 function openStopCard(s) {
   preview.value = null;
@@ -1525,7 +1532,7 @@ async function placeAsLodging() {
   bookingEditing.value = {
     kind: 'hotel',
     title: place.title === '地圖上的位置' ? '' : place.title,
-    fromPlace: place.address && !/查詢地址中/.test(place.address) ? place.address : '',
+    fromPlace: place.address && !/查詢地址中/.test(place.address) && place.address !== LINK_ADDRESS ? place.address : '',
     lat: place.lat,
     lng: place.lng,
     startDate: date,

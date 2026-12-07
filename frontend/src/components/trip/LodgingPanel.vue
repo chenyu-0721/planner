@@ -10,7 +10,9 @@
             <template v-else>當天來回，不用過夜</template>
           </div>
           <div class="text-xs text-ink-3 leading-5">
-            <template v-if="cost">住宿費 {{ fmtCost(cost) }}<template v-if="coveredNights">・平均每晚 {{ fmtCost(Math.round(cost / coveredNights)) }}</template></template>
+            <template v-if="cost">
+              <span class="whitespace-nowrap">住宿費 {{ fmtCost(cost) }}</span><span v-if="coveredNights > 1" class="whitespace-nowrap">・每晚約 {{ fmtCost(Math.round(cost / coveredNights)) }}</span>
+            </template>
             <template v-else>點住宿可以在地圖上看位置、一鍵導航</template>
           </div>
         </div>
