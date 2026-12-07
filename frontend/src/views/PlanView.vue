@@ -75,12 +75,13 @@
         </Popover>
       </div>
 
-      <div class="flex items-end gap-1 px-2 sm:px-5 mt-1 overflow-x-auto no-scrollbar">
+      <!-- 分頁列；下方有快速篩選時加一條分隔線，兩列不要黏在一起 -->
+      <div class="flex items-end gap-1 px-2 sm:px-5 mt-1 overflow-x-auto no-scrollbar" :class="view !== 'charts' || ui.isMobile ? 'border-b border-line' : ''">
         <router-link
           v-for="v in views"
           :key="v.key"
           :to="`/plans/${plan.id}/${v.key}`"
-          class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2 sm:px-2.5 h-10 text-sm border-b-[3px] -mb-px"
+          class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2 sm:px-2.5 h-10 text-sm border-b-[3px]"
           :class="view === v.key ? 'border-brand font-semibold text-ink' : 'border-transparent text-ink-2 hover:text-ink hover:bg-hover rounded-t'"
         >
           <Icon :name="v.icon" :size="16" />{{ v.label }}
@@ -119,7 +120,7 @@
       </div>
 
       <!-- 快速篩選 -->
-      <div v-if="view !== 'charts' || ui.isMobile" class="flex items-center gap-1.5 px-3 sm:px-6 pb-2 overflow-x-auto no-scrollbar">
+      <div v-if="view !== 'charts' || ui.isMobile" class="flex items-center gap-1.5 px-3 sm:px-6 py-2.5 overflow-x-auto no-scrollbar">
         <!-- 手機版：篩選與群組放在這一列 -->
         <div v-if="ui.isMobile" class="shrink-0 flex items-center gap-1.5">
           <Popover placement="bottom-start">
@@ -144,7 +145,7 @@
           v-for="q in quickFilters"
           :key="q.key"
           class="chip shrink-0 !h-7"
-          :class="isQuickOn(q) ? 'chip-on' : ''"
+          :class="isQuickOn(q) ? 'chip-on' : '!border-transparent !bg-black/[.04] hover:!bg-black/[.08] text-ink-2'"
           @click="toggleQuick(q)"
         >
           <Icon v-if="q.icon" :name="q.icon" :size="13" />{{ q.label }}
@@ -178,8 +179,9 @@
 
 <script setup>
 import {
-  computed, nextTick, reactive, ref, watch,
+  computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch,
 } from 'vue';
+import api, { writes } from '@/api';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from '@/components/Icon.vue';
 import Avatar from '@/components/Avatar.vue';
@@ -303,11 +305,56 @@ const vFocus = { mounted: (el) => { el.focus(); el.select(); } };
 (async () => {
   try {
     await planStore.load(planId);
+    syncNow(); // 先記下目前的版本碼，之後有變動才會同步
     if (route.query.task) ui.openTask({ id: Number(route.query.task), planId });
   } catch (e) {
     error.value = e.message;
   }
 })();
+
+/* ---- 自動同步：和朋友一起調整時，對方的變更不用重新整理就會出現 ----
+ * 每 10 秒查一次版本碼（只有幾個彙總數字），變了才重新載入完整資料；分頁在背景時暫停，切回來立刻檢查。
+ * 自己正在儲存或正在拖曳卡片時先不套用，避免畫面閃回舊資料。
+ */
+const SYNC_MS = 10000;
+let version = null;
+let syncTimer = null;
+let syncing = false;
+const dragging = () => !!document.querySelector('.sortable-chosen, .drag-fallback');
+async function syncNow() {
+  if (syncing || document.hidden || !plan.value || error.value) return;
+  syncing = true;
+  try {
+    const { v } = await api.get(`/plans/${planId}/version`);
+    if (version === null) {
+      version = v;
+      return;
+    }
+    if (v === version || writes.pending || dragging()) return;
+    const data = await api.get(`/plans/${planId}`);
+    if (writes.pending || dragging() || planStore.plan?.id !== planId) return; // 下次再同步
+    planStore.apply(data);
+    planStore.remember();
+    // 距離自己上次修改超過 15 秒，才可能是其他成員的變更
+    if (Date.now() - writes.lastAt > 15000) ui.toast('計劃已更新（其他成員的變更）', 'info');
+    version = v;
+  } catch (e) {
+    if (e.status === 404 || e.status === 403) error.value = e.message; // 計劃被刪除或被移出
+  } finally {
+    syncing = false;
+  }
+}
+const onVisible = () => { if (!document.hidden) syncNow(); };
+onMounted(() => {
+  syncTimer = setInterval(syncNow, SYNC_MS);
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('focus', onVisible);
+});
+onBeforeUnmount(() => {
+  clearInterval(syncTimer);
+  document.removeEventListener('visibilitychange', onVisible);
+  window.removeEventListener('focus', onVisible);
+});
 
 function startEditName() {
   nameDraft.value = plan.value.name;

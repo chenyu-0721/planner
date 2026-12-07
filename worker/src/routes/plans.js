@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import {
-  and, eq, inArray, asc, max, count, sql,
+  and, eq, inArray, asc, max, count, sum, sql,
 } from 'drizzle-orm';
 import {
-  plans, planMembers, buckets, tasks, taskAssignees, attachments, users,
+  plans, planMembers, buckets, tasks, taskAssignees, attachments, users, checklistItems, comments,
 } from '../db/schema.js';
 import { HttpError } from '../lib/errors.js';
 import {
@@ -113,6 +113,40 @@ router.get('/:id', async (c) => {
     buckets: r.bucketRows,
     tasks: buildTaskSummaries(r, { prefix: 't_' }),
   });
+});
+
+// 計劃的版本碼：前端定時查詢，有變動（其他成員新增 / 修改 / 刪除 / 拖曳）才重新載入完整資料
+// 只回傳幾個彙總數字，D1 讀取量很小。
+// 不用 plan_members.updated_at：開啟計劃時會更新 last_viewed_at，會讓版本碼一直變。
+router.get('/:id/version', async (c) => {
+  const planId = toId(c.req.param('id'));
+  const db = getDb(c);
+  const user = c.get('user');
+  const planTaskIds = db.select({ id: tasks.id }).from(tasks).where(eq(tasks.planId, planId));
+  const r = await runBatch(db, {
+    access: planAccessQuery(db, planId, user.id),
+    buckets: db.select({ n: count(), ids: sum(buckets.id), at: max(buckets.updatedAt) }).from(buckets).where(eq(buckets.planId, planId)),
+    tasks: db.select({ n: count(), ids: sum(tasks.id), at: max(tasks.updatedAt) }).from(tasks).where(eq(tasks.planId, planId)),
+    // 指派沒有 updated_at：用（工作, 成員）組合的加總，換人指派也會反映出來
+    assignees: db.select({ n: count(), h: sql`sum(${taskAssignees.taskId} * 7919 + ${taskAssignees.userId})` })
+      .from(taskAssignees).where(inArray(taskAssignees.taskId, planTaskIds)),
+    checklist: db.select({ n: count(), ids: sum(checklistItems.id), done: sql`sum(${checklistItems.isChecked})`, len: sql`sum(length(${checklistItems.title}))` })
+      .from(checklistItems).where(inArray(checklistItems.taskId, planTaskIds)),
+    attachments: db.select({ n: count(), ids: sum(attachments.id), at: max(attachments.updatedAt) })
+      .from(attachments).where(inArray(attachments.taskId, planTaskIds)),
+    comments: db.select({ n: count(), ids: sum(comments.id) }).from(comments).where(inArray(comments.taskId, planTaskIds)),
+    members: db.select({ n: count(), ids: sum(planMembers.userId), roles: sql`group_concat(${planMembers.role})` })
+      .from(planMembers).where(eq(planMembers.planId, planId)),
+    users: db.select({ at: max(users.updatedAt) }).from(planMembers).innerJoin(users, eq(users.id, planMembers.userId))
+      .where(eq(planMembers.planId, planId)),
+  });
+  const [access] = r.access;
+  const plan = checkPlanAccess(user, access);
+  const parts = [plan.updatedAt];
+  for (const key of ['buckets', 'tasks', 'assignees', 'checklist', 'attachments', 'comments', 'members', 'users']) {
+    parts.push(...Object.values(r[key][0] || {}));
+  }
+  return c.json({ v: parts.join('|') });
 });
 
 router.put('/:id', async (c) => {
