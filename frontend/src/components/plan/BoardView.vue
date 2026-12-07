@@ -239,7 +239,9 @@ const vFocus = { mounted: (el) => { el.focus(); el.select?.(); } };
 const vClickOutside = {
   mounted(el, binding) {
     el._outside = (e) => {
-      if (!el.contains(e.target) && !e.target.closest?.('.menu')) binding.value(e);
+      // 有選單（例如指派）開著時，點外面只收起選單、當作選好了，不關掉新增表單
+      if (document.querySelector('.menu')) return;
+      if (!el.contains(e.target)) binding.value(e);
     };
     setTimeout(() => document.addEventListener('mousedown', el._outside));
   },

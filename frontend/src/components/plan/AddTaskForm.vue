@@ -9,7 +9,7 @@
       @keydown.enter.prevent="submit"
     />
     <DateInput v-model="dueDate" icon placeholder="到期日" display-class="text-ink-2" />
-    <Popover block>
+    <Popover ref="assignPop" block>
       <template #trigger>
         <button class="w-full min-w-0 flex items-center gap-2 h-8 px-2 rounded border border-line-2 hover:border-ink-4 text-sm text-ink-2 cursor-pointer overflow-hidden">
           <template v-if="assigneeIds.length">
@@ -21,7 +21,7 @@
           <template v-else><Icon name="user-plus" :size="15" class="shrink-0 text-ink-3" />指派</template>
         </button>
       </template>
-      <AssigneePicker v-model="assigneeIds" :members="planStore.members" />
+      <AssigneePicker v-model="assigneeIds" :members="planStore.members" show-done @done="doneAssign" />
     </Popover>
     <button class="btn btn-primary w-full" :disabled="!title.trim() || saving" @click="submit">新增工作</button>
   </div>
@@ -50,6 +50,13 @@ const dueDate = ref(props.defaults.dueDate || '');
 const assigneeIds = ref([...(props.defaults.assigneeIds || [])]);
 const saving = ref(false);
 const titleEl = ref(null);
+const assignPop = ref(null);
+
+// 指派選好了：收起選單，回到名稱欄位，方便直接按 Enter 新增
+function doneAssign() {
+  assignPop.value?.close();
+  titleEl.value?.focus();
+}
 
 const assigneeUsers = computed(() => assigneeIds.value.map((id) => planStore.memberMap[id]).filter(Boolean));
 
