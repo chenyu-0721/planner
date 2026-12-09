@@ -81,6 +81,9 @@
           <button class="menu-item" @click="budgetOpen = true"><Icon name="wallet" />預算與花費</button>
           <button class="menu-item" @click="fitMap"><Icon name="fit" />地圖顯示全部地點</button>
           <div class="border-t border-line my-1"></div>
+          <button class="menu-item" @click="kmlExport = []"><Icon name="download" />匯出到 Google 地圖（KML／KMZ）</button>
+          <button class="menu-item" @click="kmlImportOpen = true"><Icon name="upload" />匯入 KML／KMZ</button>
+          <div class="border-t border-line my-1"></div>
           <button v-if="trip.isMember && trip.ownerId !== auth.user?.id" class="menu-item" @click="leave"><Icon name="door" />離開行程</button>
           <button v-if="trip.canManage" class="menu-item !text-[#c50f1f]" @click="removeTrip"><Icon name="trash" />刪除行程</button>
         </Popover>
@@ -196,6 +199,7 @@
                   </template>
                   <div class="border-t border-line my-1"></div>
                   <button class="menu-item" @click="newBooking('flight', g.date)"><span class="w-4">🎫</span>新增這天的預訂</button>
+                  <button class="menu-item" :class="g.stops.length ? '' : 'opacity-50 pointer-events-none'" @click="kmlExport = [g.date]"><Icon name="download" />匯出這天到 Google 地圖</button>
                 </Popover>
               </header>
 
@@ -518,6 +522,15 @@
       @close="scheduleDate = null"
       @apply="applySchedule"
     />
+    <KmlExportDialog
+      :model-value="kmlExport != null"
+      :trip-name="trip.name"
+      :groups="groups"
+      :routes="routes"
+      :initial-dates="kmlExport"
+      @update:model-value="(v) => { if (!v) kmlExport = null; }"
+    />
+    <KmlImportDialog v-model="kmlImportOpen" :days="days" :stops="stops" :progress="importProgress" @import="importPlaces" />
     <OptimizeOrderDialog
       :group="optimizeGroup"
       :travel-mode="trip.travelMode"
@@ -555,6 +568,8 @@ import ChecklistPanel from '@/components/trip/ChecklistPanel.vue';
 import BackupPickerDialog from '@/components/trip/BackupPickerDialog.vue';
 import AutoScheduleDialog from '@/components/trip/AutoScheduleDialog.vue';
 import OptimizeOrderDialog from '@/components/trip/OptimizeOrderDialog.vue';
+import KmlExportDialog from '@/components/trip/KmlExportDialog.vue';
+import KmlImportDialog from '@/components/trip/KmlImportDialog.vue';
 import api, { writes } from '@/api';
 import { sortOrderAt, diffDays, planColor } from '@/utils/planner';
 import {
@@ -852,6 +867,40 @@ const upsertStop = (s) => {
   if (i >= 0) stops.value[i] = s;
   else stops.value.push(s);
 };
+
+/* ---- KML／KMZ 匯出、匯入 ---- */
+const kmlExport = ref(null); // null = 關閉；[] = 全部天數；[date] = 只勾這天
+const kmlImportOpen = ref(false);
+const importProgress = ref(null);
+
+async function importPlaces(list) {
+  importProgress.value = { done: 0, total: list.length };
+  let ok = 0;
+  const failed = [];
+  try {
+    // 一個一個新增：伺服器依現有最後一筆決定排序，同時送會排在一起
+    for (const p of list) {
+      try {
+        upsertStop(await api.post(`/trips/${tripId}/stops`, p));
+        ok++;
+      } catch (e) {
+        failed.push(`${p.title}（${e.message}）`);
+      }
+      importProgress.value = { done: importProgress.value.done + 1, total: list.length };
+    }
+  } finally {
+    importProgress.value = null;
+  }
+  kmlImportOpen.value = false;
+  if (ok) {
+    const toBackup = list.every((p) => p.isBackup);
+    ui.toast(`已匯入 ${ok} 個地點${toBackup ? '到備選' : ''}`, 'success');
+    if (toBackup) setTab('backup');
+    else setTab('plan');
+    fitMap();
+  }
+  if (failed.length) ui.toast(`有 ${failed.length} 個地點沒有匯入：${failed.slice(0, 3).join('、')}${failed.length > 3 ? '…' : ''}`, 'error');
+}
 
 /* ---- 搜尋與地點卡片 ---- */
 const preview = ref(null); // 還沒加入的地點
